@@ -21,6 +21,13 @@ function pinHtml(e) {
 
 const params = new URLSearchParams(location.search);
 const MAP_ID = params.get('id');
+const GROUP_KEY = `travel-groups-collapsed:${MAP_ID}`;
+let collapsedGroups = new Set();
+try {
+  collapsedGroups = new Set(JSON.parse(localStorage.getItem(GROUP_KEY) || '[]'));
+} catch (e) {
+  collapsedGroups = new Set();
+}
 
 const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -306,17 +313,43 @@ function renderHeader() {
 function renderGroups() {
   const root = $('#groups');
   root.innerHTML = '';
-  DATA.groups.forEach((g) => {
+  DATA.groups.forEach((g, index) => {
     const sec = document.createElement('section');
     sec.className = 'group';
+    sec.dataset.category = g.category;
     const h = document.createElement('h2');
     const gslug = (DATA.cat_slug && DATA.cat_slug[g.category]) || 'other';
     const gicon = (DATA.category_icons && DATA.category_icons[g.category]) || 'maki:marker';
-    h.innerHTML = `<span class="g-name">${legendIcon(gicon, gslug)}${esc(g.title)}</span>`
-      + `<em>${g.entries.length}</em>`;
+    const listId = `group-${index}`;
+    const collapsed = collapsedGroups.has(g.category);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'group-toggle';
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('aria-controls', listId);
+    toggle.title = collapsed ? '展开地点列表' : '收起地点列表';
+    toggle.setAttribute('aria-label', `${toggle.title}：${g.title}`);
+    toggle.innerHTML = `<span class="g-name">${legendIcon(gicon, gslug)}${esc(g.title)}</span>`
+      + `<span class="g-right"><em>${g.entries.length}</em><span class="chev" aria-hidden="true"></span></span>`;
+    h.appendChild(toggle);
     sec.appendChild(h);
 
     const list = document.createElement('div');
+    list.className = 'group-list';
+    list.id = listId;
+    list.hidden = collapsed;
+    toggle.addEventListener('click', () => {
+      const open = toggle.getAttribute('aria-expanded') !== 'true';
+      list.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.title = open ? '收起地点列表' : '展开地点列表';
+      toggle.setAttribute('aria-label', `${toggle.title}：${g.title}`);
+      if (open) collapsedGroups.delete(g.category);
+      else collapsedGroups.add(g.category);
+      try {
+        localStorage.setItem(GROUP_KEY, JSON.stringify([...collapsedGroups]));
+      } catch (e) {}
+    });
     g.entries.forEach((e) => {
       const row = document.createElement('div');
       row.className = 'spot-row';
@@ -735,6 +768,18 @@ function setupSearch() {
         if (hit) visible += 1;
       });
       group.style.display = visible ? '' : 'none';
+      const list = group.querySelector('.group-list');
+      const toggle = group.querySelector('.group-toggle');
+      if (list && toggle && visible) {
+        if (q) {
+          list.hidden = false;
+          toggle.setAttribute('aria-expanded', 'true');
+        } else {
+          const collapsed = collapsedGroups.has(group.dataset.category || '');
+          list.hidden = collapsed;
+          toggle.setAttribute('aria-expanded', String(!collapsed));
+        }
+      }
     });
     allEntries.forEach((e) => {
       const text = [e.name, e.original_name, e.address, e.adname, e.category, e.subtype]

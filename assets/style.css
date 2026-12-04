@@ -46,13 +46,22 @@ h1{font-size:24px;line-height:1.3;margin:0 0 10px;font-weight:750;letter-spacing
 .search:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(31,111,107,.12)}
 #groups{flex:1;overflow:auto;padding:16px 18px 28px}
 .group{margin-bottom:18px}
-.group h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
-  font-size:12px;font-weight:700;color:var(--teal);letter-spacing:.04em;
-  margin:0 0 8px;padding:0 6px}
-.group h2 .g-name{display:inline-flex;align-items:center;gap:6px}
-.group h2 .legend-icon{width:16px;height:16px}
-.group h2 .legend-icon svg{width:10px;height:10px}
-.group h2 em{font-style:normal;color:var(--muted);font-weight:600}
+.group h2{margin:0 0 8px}
+.group-toggle{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;
+  padding:3px 6px;border:0;border-radius:8px;background:transparent;cursor:pointer;text-align:left;
+  font:700 12px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--teal);letter-spacing:.04em}
+.group-toggle:hover{background:#f4f0e8}
+.group-toggle:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.group-toggle .g-name{display:inline-flex;align-items:center;gap:6px}
+.group-toggle .legend-icon{width:16px;height:16px}
+.group-toggle .legend-icon svg{width:10px;height:10px}
+.group-toggle .g-right{display:inline-flex;align-items:center;gap:7px;flex:none}
+.group-toggle em{font-style:normal;color:var(--muted);font-weight:600}
+.group-toggle .chev{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;
+  border-top:5px solid currentColor;opacity:.65;transition:transform .18s}
+.group-toggle[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.group-list[hidden]{display:none}
 .spot{display:flex;align-items:flex-start;gap:11px;width:100%;text-align:left;
   background:transparent;border:0;border-radius:12px;padding:9px 8px;cursor:pointer;color:inherit}
 .spot:hover{background:#f4f0e8}
@@ -172,7 +181,8 @@ h1{font-size:24px;line-height:1.3;margin:0 0 10px;font-weight:750;letter-spacing
   .search{padding:7px 10px;font-size:12px;border-radius:8px}
   #groups{flex:1;overflow:auto;padding:8px 12px 16px;-webkit-overflow-scrolling:touch}
   .group{margin-bottom:12px}
-  .group h2{font-size:11px;margin-bottom:6px;padding:0 4px}
+  .group h2{margin-bottom:6px}
+  .group-toggle{font-size:11px;padding:2px 4px}
   .spot{padding:7px 6px;gap:9px}
   .spot-row{gap:4px}
   .amap-mini{font-size:10px;padding:3px 6px}
