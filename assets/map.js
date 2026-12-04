@@ -52,6 +52,10 @@ let sheetDrag = null;
 let detailEntry = null;
 let selectMode = false;
 const selected = new Set();
+let pickerEl = null;
+let pickerEntry = null;
+let pickerAnchor = null;
+let openPopupEntry = null;
 
 function viewportHeight() {
   return (window.visualViewport && window.visualViewport.height) || window.innerHeight;
@@ -137,6 +141,11 @@ function applyLayout() {
 
 function isCollected(e) { return !!LIB && LIB.isCollected(e); }
 
+function noteKey(e) {
+  const id = (typeof LIB !== 'undefined' && LIB.placeId) ? LIB.placeId(e) : (e.poi_id || e.name);
+  return `${MAP_ID}:${id}`;
+}
+
 function amapUrl(e) {
   if (e.poi_id) {
     return `https://uri.amap.com/poidetail?poiid=${encodeURIComponent(e.poi_id)}`
@@ -152,14 +161,205 @@ function updateCollectedStat() {
   el.innerHTML = `<b>${done}</b> / ${allEntries.length} 已收藏`;
 }
 
-function toggleCollected(e, btn) {
-  if (!LIB) return;
-  const done = LIB.toggle(e, MAP_ID, DATA && DATA.city);
-  btn.textContent = done ? '✓' : '☆';
+function collectionNames(e) {
+  return LIB ? LIB.collectionsOf(e).map((c) => c.name) : [];
+}
+
+function updateMarkButton(btn, e) {
+  if (!btn) return;
+  const cols = LIB ? LIB.collectionsOf(e) : [];
+  const done = cols.length > 0;
+  btn.innerHTML = done
+    ? `★${cols.length > 1 ? `<span class="mark-count">${cols.length}</span>` : ''}`
+    : '☆';
   btn.classList.toggle('done', done);
-  btn.title = done ? '已收藏，点击取消' : '收藏到「默认收藏」';
+  btn.title = done ? `已收藏：${cols.map((c) => c.name).join('、')}` : '收藏到收藏夹';
+  btn.setAttribute('aria-label', done ? `已收藏在${cols.map((c) => c.name).join('、')}` : '收藏到收藏夹');
+}
+
+function chipsFor(e) {
+  const cols = LIB ? LIB.collectionsOf(e) : [];
+  return cols.map((c) =>
+    `<span class="pop-col-chip"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span>`
+  ).join('');
+}
+
+function renderPicker() {
+  if (!pickerEl || !pickerEntry) return;
+  const cols = LIB.collections();
+  const member = new Set(LIB.collectionsOf(pickerEntry).map((c) => c.id));
+  const list = pickerEl.querySelector('.cp-list');
+  list.innerHTML = cols.length
+    ? cols.map((c) =>
+      `<label class="cp-opt">`
+      + `<input type="checkbox" data-col="${esc(c.id)}"${member.has(c.id) ? ' checked' : ''}>`
+      + `<i class="cp-dot" style="background:${esc(c.color)}"></i>`
+      + `<span>${esc(c.name)}</span><em>${c.poi_ids.length}</em></label>`).join('')
+    : '<p class="cp-empty">还没有收藏夹，新建一个吧。</p>';
+  list.querySelectorAll('input[data-col]').forEach((input) => {
+    input.addEventListener('change', () => {
+      try {
+        LIB.setMembership(pickerEntry, MAP_ID, DATA && DATA.city, input.dataset.col, input.checked);
+      } catch (err) {
+        input.checked = !input.checked;
+        banner(err.message, true);
+      }
+      afterMembershipChange(pickerEntry);
+      const remove = pickerEl.querySelector('.cp-remove');
+      if (remove) remove.hidden = !LIB.collectionsOf(pickerEntry).length;
+    });
+  });
+  const remove = pickerEl.querySelector('.cp-remove');
+  if (remove) remove.hidden = !member.size;
+}
+
+function positionPicker() {
+  if (!pickerEl || pickerEl.hidden) return;
+  if (isMobileLayout()) {
+    pickerEl.classList.add('mobile');
+    pickerEl.style.left = '';
+    pickerEl.style.top = '';
+    return;
+  }
+  pickerEl.classList.remove('mobile');
+  const rect = pickerAnchor.getBoundingClientRect();
+  const width = pickerEl.offsetWidth || 280;
+  const height = pickerEl.offsetHeight || 300;
+  let left = Math.min(window.innerWidth - width - 12, Math.max(12, rect.right - width));
+  let top = rect.bottom + 8;
+  if (top + height > window.innerHeight - 12) top = Math.max(12, rect.top - height - 8);
+  pickerEl.style.left = `${left}px`;
+  pickerEl.style.top = `${top}px`;
+}
+
+function closePicker() {
+  if (!pickerEl) return;
+  pickerEl.hidden = true;
+  pickerEntry = null;
+  pickerAnchor = null;
+}
+
+function ensurePicker() {
+  if (pickerEl) return pickerEl;
+  pickerEl = document.createElement('div');
+  pickerEl.className = 'collection-picker';
+  pickerEl.hidden = true;
+  pickerEl.innerHTML = `
+    <div class="cp-head"><strong>收藏到</strong><button class="cp-close" type="button" aria-label="关闭">×</button></div>
+    <div class="cp-list"></div>
+    <div class="cp-new">
+      <input class="cp-input" type="text" maxlength="40" placeholder="新建收藏夹名称">
+      <button class="cp-create" type="button">新建</button>
+    </div>
+    <button class="cp-remove" type="button">从所有收藏夹移除</button>`;
+  document.body.appendChild(pickerEl);
+  pickerEl.addEventListener('click', (ev) => ev.stopPropagation());
+  pickerEl.querySelector('.cp-close').addEventListener('click', closePicker);
+  pickerEl.querySelector('.cp-create').addEventListener('click', createFromPicker);
+  pickerEl.querySelector('.cp-input').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      createFromPicker();
+    }
+  });
+  pickerEl.querySelector('.cp-remove').addEventListener('click', () => {
+    if (!pickerEntry) return;
+    LIB.removeEverywhere(pickerEntry);
+    renderPicker();
+    afterMembershipChange(pickerEntry);
+  });
+  document.addEventListener('click', (ev) => {
+    if (!pickerEl || pickerEl.hidden) return;
+    if (pickerEl.contains(ev.target)) return;
+    if (pickerAnchor && pickerAnchor.contains(ev.target)) return;
+    closePicker();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') closePicker();
+  });
+  window.addEventListener('resize', positionPicker);
+  return pickerEl;
+}
+
+function openCollectionPicker(e, anchor) {
+  if (!LIB) return;
+  if (!LIB.collections().length) LIB.createCollection('默认收藏');
+  if (pickerEl && !pickerEl.hidden && pickerEntry
+      && LIB.placeId(pickerEntry) === LIB.placeId(e) && pickerAnchor === anchor) {
+    closePicker();
+    return;
+  }
+  pickerEntry = e;
+  pickerAnchor = anchor;
+  ensurePicker();
+  renderPicker();
+  pickerEl.hidden = false;
+  positionPicker();
+}
+
+function createFromPicker() {
+  if (!pickerEl || !pickerEntry) return;
+  const input = pickerEl.querySelector('.cp-input');
+  const name = input.value.trim();
+  if (!name) {
+    input.focus();
+    return;
+  }
+  try {
+    const col = LIB.createCollection(name);
+    LIB.setMembership(pickerEntry, MAP_ID, DATA && DATA.city, col.id, true);
+  } catch (err) {
+    banner(err.message, true);
+    return;
+  }
+  input.value = '';
+  renderPicker();
+  afterMembershipChange(pickerEntry);
+}
+
+function afterMembershipChange(e) {
   updateCollectedStat();
   refreshMarks(e);
+  if (pickerEntry && LIB.placeId(pickerEntry) === LIB.placeId(e)) renderPicker();
+}
+
+function renderPopupCollections(e, root) {
+  const host = root && root.querySelector('.pop-cols');
+  if (!host) return;
+  const cols = LIB ? LIB.collectionsOf(e) : [];
+  host.innerHTML = `<div class="pop-col-title">收藏夹</div>`
+    + (cols.length
+      ? `<div class="pop-col-chips">${chipsFor(e)}</div>`
+      : '<div class="muted">还未收藏</div>')
+    + `<button class="pop-col-edit" type="button">${cols.length ? '编辑收藏夹' : '收藏到…'}</button>`;
+  host.querySelector('.pop-col-edit').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    openCollectionPicker(e, ev.currentTarget);
+  });
+}
+
+function refreshPopupCollections(e) {
+  if (!openPopupEntry || LIB.placeId(openPopupEntry) !== LIB.placeId(e)) return;
+  const popup = document.querySelector('.leaflet-popup');
+  if (popup) renderPopupCollections(e, popup);
+}
+
+function updateDetailCollect(e) {
+  if (!detailEntry || LIB.placeId(detailEntry) !== LIB.placeId(e)) return;
+  const panel = document.getElementById('detail');
+  if (!panel) return;
+  const cols = LIB ? LIB.collectionsOf(e) : [];
+  const host = panel.querySelector('.detail-cols');
+  if (host) {
+    host.innerHTML = cols.length
+      ? `<div class="pop-col-chips">${chipsFor(e)}</div>`
+      : '<span class="muted">还未收藏</span>';
+  }
+  const btn = panel.querySelector('.detail-collect');
+  if (btn) {
+    btn.textContent = cols.length ? `★ 收藏夹 (${cols.length})` : '☆ 收藏到收藏夹';
+    btn.classList.toggle('done', cols.length > 0);
+  }
 }
 
 function refreshSelectionUI() {
@@ -183,6 +383,7 @@ function refreshSelectionUI() {
 
 function setSelectMode(on) {
   selectMode = !!on;
+  if (selectMode) closePicker();
   document.body.classList.toggle('select-mode', selectMode);
   const btn = document.getElementById('selectBtn');
   if (btn) {
@@ -213,11 +414,14 @@ function openCollectionDialog() {
   const dlg = document.getElementById('collectionDialog');
   const list = document.getElementById('collectionList');
   if (!dlg || !list || !selected.size) return;
+  if (!LIB.collections().length) LIB.createCollection('默认收藏');
   const cols = LIB.collections();
   const options = cols.map((c, i) =>
-    `<label class="col-opt"><input type="radio" name="col" value="${esc(c.id)}"${i === 0 ? ' checked' : ''}>`
+    `<label class="col-opt"><input type="checkbox" name="col" value="${esc(c.id)}"${i === 0 ? ' checked' : ''}>`
+    + `<i class="cp-dot" style="background:${esc(c.color)}"></i>`
     + `<span>${esc(c.name)}</span><em>${c.poi_ids.length}</em></label>`);
-  options.push('<label class="col-opt"><input type="radio" name="col" value="__new__"><span>新建收藏夹</span></label>');
+  options.push('<label class="col-opt"><input type="checkbox" name="col" value="__new__">'
+    + '<span>新建收藏夹</span></label>');
   list.innerHTML = options.join('');
   const nameInput = document.getElementById('newCollectionName');
   if (nameInput) nameInput.value = '';
@@ -226,8 +430,8 @@ function openCollectionDialog() {
     if (first) first.checked = true;
   }
   const syncNew = () => {
-    const v = list.querySelector('input[name="col"]:checked');
-    if (nameInput) nameInput.classList.toggle('show', !!v && v.value === '__new__');
+    const fresh = list.querySelector('input[value="__new__"]');
+    if (nameInput) nameInput.classList.toggle('show', !!fresh && fresh.checked);
   };
   list.querySelectorAll('input[name="col"]').forEach((r) => r.addEventListener('change', syncNew));
   syncNew();
@@ -237,25 +441,34 @@ function openCollectionDialog() {
 function confirmAddToCollection() {
   const dlg = document.getElementById('collectionDialog');
   const list = document.getElementById('collectionList');
-  const v = list && list.querySelector('input[name="col"]:checked');
-  if (!dlg || !v) return;
+  if (!dlg || !list) return;
+  const checked = [...list.querySelectorAll('input[name="col"]:checked')].map((i) => i.value);
   const nameInput = document.getElementById('newCollectionName');
+  const useNew = checked.includes('__new__');
   let newName = '';
-  if (v.value === '__new__') {
+  if (useNew) {
     newName = nameInput ? nameInput.value.trim() : '';
     if (!newName) {
       if (nameInput) nameInput.focus();
       return;
     }
   }
+  const targets = checked.filter((v) => v !== '__new__');
+  if (!targets.length && !useNew) {
+    banner('请至少选择一个收藏夹', true);
+    return;
+  }
   const entries = allEntries.filter((e) => selected.has(LIB.placeId(e)));
   const ids = [...new Set(entries.map((e) => LIB.placeId(e)))];
   LIB.upsertMany(entries, MAP_ID, DATA && DATA.city);
-  const col = LIB.addToCollection(ids, v.value === '__new__' ? 'new' : v.value, newName);
+  if (useNew) targets.push(LIB.createCollection(newName).id);
+  targets.forEach((id) => LIB.addToCollection(ids, id));
   dlg.close();
   setSelectMode(false);
   updateCollectedStat();
-  banner(`已把 ${ids.length} 个地点加入「${col.name}」`, true);
+  entries.forEach((e) => refreshMarks(e));
+  const names = targets.map((id) => LIB.collection(id)?.name).filter(Boolean);
+  banner(`已把 ${ids.length} 个地点加入「${names.join('、')}」`, true);
 }
 
 function setupCollectTools() {
@@ -292,7 +505,7 @@ function renderHeader() {
     `<span class="chip"><b>${s.located}</b> / ${s.total} 个地点</span>` +
     `<span class="chip"><b>${s.groups}</b> ${DATA.group_mode === 'category' ? '个类别' : '片区域'}</span>` +
     (s.pending ? `<span class="chip"><b>${s.pending}</b> 个未定位</span>` : '') +
-    `<span class="chip" id="collectedStat" title="收藏到「默认收藏」，可在收藏地图里统一查看"><b>0</b> / ${s.total} 已收藏</span>`;
+    `<span class="chip" id="collectedStat" title="收藏到收藏夹，可在收藏地图里统一查看"><b>0</b> / ${s.total} 已收藏</span>`;
   updateCollectedStat();
 
   const counts = {};
@@ -381,15 +594,13 @@ function renderGroups() {
       amap.title = '在高德打开；详情页点星收藏';
       amap.addEventListener('click', (ev) => ev.stopPropagation());
 
-      const done = isCollected(e);
       const mark = document.createElement('button');
       mark.type = 'button';
-      mark.className = 'mark' + (done ? ' done' : '');
-      mark.textContent = done ? '✓' : '☆';
-      mark.title = done ? '已收藏，点击取消' : '收藏到「默认收藏」';
+      mark.className = 'mark';
+      updateMarkButton(mark, e);
       mark.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        toggleCollected(e, mark);
+        openCollectionPicker(e, mark);
       });
 
       row.append(sel, btn, amap, mark);
@@ -427,6 +638,8 @@ function popupHtml(e) {
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
     ${note}${link}
+    <div class="pop-cols"></div>
+    <div class="note-host"></div>
   </div>`;
 }
 
@@ -462,6 +675,16 @@ function initMap() {
     });
     const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
     marker.bindPopup(popupHtml(e), { maxWidth: 320 });
+    marker.on('popupopen', (ev) => {
+      openPopupEntry = e;
+      const el = ev.popup.getElement();
+      const host = el?.querySelector('.note-host');
+      if (host && window.PlaceNotes) window.PlaceNotes.mount(host, noteKey(e));
+      if (el) renderPopupCollections(e, el);
+    });
+    marker.on('popupclose', () => {
+      if (openPopupEntry && LIB.placeId(openPopupEntry) === LIB.placeId(e)) openPopupEntry = null;
+    });
     marker.on('click', () => {
       if (selectMode) {
         toggleSelect(e);
@@ -597,14 +820,11 @@ function focusSpot(id) {
 }
 
 function refreshMarks(e) {
-  document.querySelectorAll(`.spot[data-id="${e.id}"]`).forEach((btn) => {
-    const mark = btn.closest('.spot-row')?.querySelector('.mark');
-    if (!mark) return;
-    const done = isCollected(e);
-    mark.textContent = done ? '✓' : '☆';
-    mark.classList.toggle('done', done);
-    mark.title = done ? '已收藏，点击取消' : '收藏到「默认收藏」';
+  document.querySelectorAll(`.spot-row[data-eid="${e.id}"] .mark`).forEach((mark) => {
+    updateMarkButton(mark, e);
   });
+  updateDetailCollect(e);
+  refreshPopupCollections(e);
 }
 
 function detailHtml(e) {
@@ -614,7 +834,7 @@ function detailHtml(e) {
   const link = (e.poi_id || e.link)
     ? `<a class="detail-link" href="${esc(amapUrl(e))}" target="_blank" rel="noopener">在高德打开 →</a>`
     : '';
-  const done = isCollected(e);
+  const cols = LIB ? LIB.collectionsOf(e) : [];
   return `<button class="detail-back" type="button">← 返回列表</button>
     <div class="detail-top">
       ${pinHtml(e)}
@@ -623,11 +843,15 @@ function detailHtml(e) {
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
     ${note}
+    <div class="detail-cols">${cols.length
+      ? `<div class="pop-col-chips">${chipsFor(e)}</div>`
+      : '<span class="muted">还未收藏</span>'}</div>
     <div class="detail-actions">
       ${link}
-      <button class="detail-collect${done ? ' done' : ''}" type="button">${done ? '✓ 已收藏' : '☆ 标记收藏'}</button>
+      <button class="detail-collect${cols.length ? ' done' : ''}" type="button">${cols.length ? `★ 收藏夹 (${cols.length})` : '☆ 收藏到收藏夹'}</button>
     </div>
-    <div class="detail-hint">在高德详情页点星标可同步到高德账号；这里的收藏存进全局「默认收藏」，可在收藏地图查看。</div>`;
+    <div class="detail-hint">点高德详情页的星标可同步到高德账号；这里的收藏存进全局收藏夹，可在收藏地图查看。</div>
+    <div class="note-host"></div>`;
 }
 
 function focusOn(e) {
@@ -656,12 +880,10 @@ function openDetail(e) {
   panel.querySelector('.detail-back')?.addEventListener('click', () => closeDetail());
   const collectBtn = panel.querySelector('.detail-collect');
   if (collectBtn) {
-    collectBtn.addEventListener('click', () => {
-      toggleCollected(e, collectBtn);
-      collectBtn.textContent = isCollected(e) ? '✓ 已收藏' : '☆ 标记收藏';
-      collectBtn.classList.toggle('done', isCollected(e));
-    });
+    collectBtn.addEventListener('click', () => openCollectionPicker(e, collectBtn));
   }
+  const noteHost = panel.querySelector('.note-host');
+  if (noteHost && window.PlaceNotes) window.PlaceNotes.mount(noteHost, noteKey(e));
   focusOn(e);
 }
 

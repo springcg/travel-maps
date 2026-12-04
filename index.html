@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>攻略地图库</title>
-<link rel="stylesheet" href="assets/style.css?v=8">
+<link rel="stylesheet" href="assets/style.css?v=17">
 </head>
 <body class="gallery">
 <main class="gallery-shell">
@@ -13,17 +13,25 @@
     <h1 class="g-title" id="gTitle">攻略地图库</h1>
     <p class="g-sub">从攻略视频和笔记里提取的地点，按类型整理。点开看分布，在地图上直接跳高德收藏。</p>
     <div class="g-actions">
-      <a class="g-cta" href="places.html">全国收藏地图 <b id="collectedCount">0</b></a>
+      <a class="g-cta" href="collections.html">我的收藏 <b id="collectedCount">0</b></a>
+      <a class="ghost-btn" href="places.html">所有地点</a>
       <button class="ghost-btn" id="libExport" type="button">导出收藏</button>
       <label class="ghost-btn">导入收藏<input class="visually-hidden" id="libImport" type="file" accept="application/json,.json"></label>
     </div>
     <div class="g-meta" id="gMeta">加载中…</div>
   </header>
+  <section class="collection-wrap">
+    <div class="g-section-head">
+      <h2>收藏夹</h2>
+      <button class="ghost-btn" id="newCollectionBtn" type="button">＋ 新建收藏夹</button>
+    </div>
+    <div id="collectionCards" class="g-grid collection-grid"></div>
+  </section>
   <section id="cards" class="g-grid"></section>
   <div id="empty" class="empty" hidden>还没有地图。运行生成脚本后，数据会自动出现在这里。</div>
   <footer class="g-foot" id="gFoot"></footer>
 </main>
-<script src="assets/library.js?v=2"></script>
-<script src="assets/gallery.js?v=4"></script>
+<script src="assets/library.js?v=3"></script>
+<script src="assets/gallery.js?v=6"></script>
 </body>
 </html>

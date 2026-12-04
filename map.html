@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>攻略地图</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=10">
+<link rel="stylesheet" href="assets/style.css?v=17">
 </head>
 <body>
 <div class="app" id="app">
@@ -24,7 +24,7 @@
       <input id="search" class="search" type="search" placeholder="筛选地点…" autocomplete="off">
       <div class="tool-row">
         <button id="selectBtn" class="tool-btn" type="button">选择地点</button>
-        <a class="tool-btn" href="places.html">收藏地图</a>
+        <a class="tool-btn" href="collections.html">我的收藏</a>
         <button id="libExport" class="tool-btn" type="button">导出</button>
         <label class="tool-btn">导入<input class="visually-hidden" id="libImport" type="file" accept="application/json,.json"></label>
       </div>
@@ -52,6 +52,7 @@
 <div id="banner" class="banner" hidden></div>
 <dialog id="collectionDialog" class="collect-dialog">
   <h3>加入收藏夹</h3>
+  <p class="dialog-hint">可同时加入多个收藏夹</p>
   <div id="collectionList" class="collection-list"></div>
   <input id="newCollectionName" class="new-col-input" type="text" placeholder="新建收藏夹名称，如 广州3日游" maxlength="40">
   <div class="dialog-actions">
@@ -61,7 +62,8 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="assets/library.js?v=2"></script>
+<script src="assets/library.js?v=3"></script>
+<script src="assets/notes.js?v=1"></script>
 <script src="assets/icons.js?v=1"></script>
 <script src="assets/map.js?v=11"></script>
 </body>

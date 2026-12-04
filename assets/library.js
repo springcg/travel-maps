@@ -6,6 +6,7 @@
   const VERSION = 1;
   const DEFAULT_NAME = '默认收藏';
   const LEGACY_PREFIXES = ['travel-viewer-collected:', 'travel-ui-collected:'];
+  const COLORS = ['#1f6f6b', '#c96f4a', '#2a6f97', '#8a5a9e', '#b08a2e', '#4b7f52', '#9e5a5a', '#4f6d8a'];
 
   function uid() {
     return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -40,12 +41,14 @@
         poi_id: String(p.poi_id || (id.startsWith('name:') ? '' : id)),
       };
     });
-    (Array.isArray(data.collections) ? data.collections : []).forEach((c) => {
+    (Array.isArray(data.collections) ? data.collections : []).forEach((c, index) => {
       if (!c || typeof c !== 'object') return;
       const ids = Array.isArray(c.poi_ids) ? c.poi_ids.filter((x) => typeof x === 'string' && x) : [];
       lib.collections.push({
         id: String(c.id || uid()),
         name: String(c.name || '未命名收藏夹'),
+        color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : COLORS[index % COLORS.length],
+        created_at: String(c.created_at || ''),
         poi_ids: [...new Set(ids)],
       });
     });
@@ -73,6 +76,15 @@
 
   function collections() { return current.collections; }
 
+  function collection(id) {
+    return current.collections.find((c) => c.id === id) || null;
+  }
+
+  function nextColor() {
+    const used = new Set(current.collections.map((c) => c.color));
+    return COLORS.find((c) => !used.has(c)) || COLORS[current.collections.length % COLORS.length];
+  }
+
   function placeId(entry) {
     if (entry && entry.poi_id) return String(entry.poi_id);
     const name = (entry && (entry.name || entry.display_name || entry.original_name)) || '';
@@ -86,17 +98,23 @@
   function defaultCollection() {
     let col = current.collections.find((c) => c.name === DEFAULT_NAME);
     if (!col) {
-      col = { id: 'default', name: DEFAULT_NAME, poi_ids: [] };
+      col = {
+        id: 'default', name: DEFAULT_NAME, color: nextColor(),
+        created_at: new Date().toISOString(), poi_ids: [],
+      };
       if (current.collections.some((c) => c.id === 'default')) col.id = uid();
       current.collections.unshift(col);
     }
     return col;
   }
 
+  function collectionsOf(entryOrId) {
+    const id = typeof entryOrId === 'string' ? entryOrId : placeId(entryOrId);
+    return current.collections.filter((c) => c.poi_ids.includes(id));
+  }
+
   function isCollected(entry) {
-    const id = placeId(entry);
-    const col = current.collections.find((c) => c.name === DEFAULT_NAME);
-    return !!(col && col.poi_ids.includes(id));
+    return collectionsOf(entry).length > 0;
   }
 
   function upsert(entry, sourceMap, city) {
@@ -149,13 +167,19 @@
       if (!name) throw new Error('收藏夹名称不能为空');
       col = current.collections.find((c) => c.name === name) || null;
       if (!col) {
-        col = { id: uid(), name, poi_ids: [] };
+        col = {
+          id: uid(), name, color: nextColor(),
+          created_at: new Date().toISOString(), poi_ids: [],
+        };
         current.collections.push(col);
       }
     } else {
       col = current.collections.find((c) => c.id === collectionId) || null;
       if (!col && newName) {
-        col = { id: uid(), name: String(newName).trim(), poi_ids: [] };
+        col = {
+          id: uid(), name: String(newName).trim(), color: nextColor(),
+          created_at: new Date().toISOString(), poi_ids: [],
+        };
         current.collections.push(col);
       }
     }
@@ -165,6 +189,72 @@
     });
     save();
     return col;
+  }
+
+  function createCollection(name) {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) throw new Error('收藏夹名称不能为空');
+    const existing = current.collections.find((c) => c.name === trimmed);
+    if (existing) return existing;
+    const col = {
+      id: uid(), name: trimmed, color: nextColor(),
+      created_at: new Date().toISOString(), poi_ids: [],
+    };
+    current.collections.push(col);
+    save();
+    return col;
+  }
+
+  function renameCollection(id, name) {
+    const col = collection(id);
+    if (!col) throw new Error('收藏夹不存在');
+    const trimmed = String(name || '').trim();
+    if (!trimmed) throw new Error('收藏夹名称不能为空');
+    if (current.collections.some((c) => c.id !== id && c.name === trimmed)) {
+      throw new Error('已有同名收藏夹');
+    }
+    col.name = trimmed;
+    save();
+    return col;
+  }
+
+  function deleteCollection(id) {
+    const index = current.collections.findIndex((c) => c.id === id);
+    if (index === -1) throw new Error('收藏夹不存在');
+    const [col] = current.collections.splice(index, 1);
+    col.poi_ids.forEach((pid) => pruneIfUnused(pid));
+    save();
+    return col;
+  }
+
+  function setMembership(entry, sourceMap, city, collectionId, on) {
+    const col = collection(collectionId);
+    if (!col) throw new Error('收藏夹不存在');
+    const id = typeof entry === 'string' ? entry : placeId(entry);
+    if (on) upsert(entry, sourceMap, city);
+    const i = col.poi_ids.indexOf(id);
+    if (on && i === -1) col.poi_ids.push(id);
+    if (!on && i !== -1) {
+      col.poi_ids.splice(i, 1);
+      pruneIfUnused(id);
+    }
+    save();
+    return !!on;
+  }
+
+  function removeEverywhere(entryOrId) {
+    const id = typeof entryOrId === 'string' ? entryOrId : placeId(entryOrId);
+    let removed = 0;
+    current.collections.forEach((c) => {
+      const i = c.poi_ids.indexOf(id);
+      if (i !== -1) {
+        c.poi_ids.splice(i, 1);
+        removed += 1;
+      }
+    });
+    pruneIfUnused(id);
+    save();
+    return removed;
   }
 
   function removeFromCollections(id, collectionIds) {
@@ -299,13 +389,20 @@
     get,
     save,
     placeId,
+    collections,
+    collection,
+    collectionsOf,
     isCollected,
     toggle,
     upsert,
     upsertMany,
-    collections,
     defaultCollection,
     addToCollection,
+    createCollection,
+    renameCollection,
+    deleteCollection,
+    setMembership,
+    removeEverywhere,
     removeFromCollections,
     totalCollected,
     exportJSON,

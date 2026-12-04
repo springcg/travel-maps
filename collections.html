@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>我的收藏</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="assets/style.css?v=17">
+</head>
+<body class="collections-page">
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sheet-bar" id="sheetBar" role="button" tabindex="0" aria-label="展开或收起收藏列表">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <span class="sheet-mini" id="sheetMini"></span>
+    </div>
+    <header class="side-head">
+      <a class="backlink" href="./">← 地图库</a>
+      <div class="eyebrow">MY COLLECTIONS</div>
+      <h1>我的收藏</h1>
+      <div class="stats" id="colStats"></div>
+      <div class="tool-row">
+        <button id="colNew" class="tool-btn" type="button">＋ 新建收藏夹</button>
+        <a class="tool-btn" href="places.html">所有地点</a>
+        <button id="libExport" class="tool-btn" type="button">导出</button>
+        <label class="tool-btn">导入<input class="visually-hidden" id="libImport" type="file" accept="application/json,.json"></label>
+      </div>
+      <div id="colFilter" class="col-filter"></div>
+    </header>
+    <div id="groups" class="col-sections col-side-sections"></div>
+    <footer class="foot"><span>收藏保存在本机浏览器</span></footer>
+  </aside>
+  <div class="map-wrap">
+    <div class="map-topbar">
+      <a class="map-back" href="./">← 地图库</a>
+      <span class="map-city">我的收藏</span>
+    </div>
+    <div id="map"></div>
+    <div id="colNoCoord" class="col-nocoord" hidden></div>
+  </div>
+</div>
+
+<dialog id="placeCollectionsDialog" class="collect-dialog">
+  <h3 id="placeCollectionsTitle">收藏到收藏夹</h3>
+  <p class="dialog-hint">勾选后立即生效，一个地点可以同时在多个收藏夹</p>
+  <div id="placeCollectionsList" class="collection-list"></div>
+  <div class="dialog-actions">
+    <button id="placeNewCollectionBtn" class="tool-btn" type="button">＋ 新建</button>
+    <button id="placeCollectionsClose" class="primary-btn" type="button">完成</button>
+  </div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="assets/library.js?v=3"></script>
+<script src="assets/icons.js?v=1"></script>
+<script src="assets/map-gestures.js?v=1"></script>
+<script src="assets/collections.js?v=4"></script>
+</body>
+</html>
