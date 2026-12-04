@@ -10,9 +10,10 @@
     const amap = global.TravelData.amapUrl(place);
     const meta = [place.category || '其他', place.subtype, (place.sources || [])[0]?.title]
       .filter(Boolean).map(esc).join(' · ');
+    const manual = place.manual ? '<span class="manual-tag">手动添加</span>' : '';
     return `<div class="all-pop">
       <h3>${esc(place.name)}</h3>
-      <div class="pop-meta">${meta}</div>
+      <div class="pop-meta">${meta}${manual}</div>
       ${place.address ? `<p class="pop-addr">${esc(place.address)}</p>` : ''}
       ${place.note ? `<p class="pop-note">${esc(place.note)}</p>` : ''}
       <div class="pop-cols">${cols.length ? global.TravelCollectionsUI.chips(cols) : '<span class="pop-none">还没收藏</span>'}</div>

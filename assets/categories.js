@@ -26,11 +26,13 @@
       + `<svg viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg></i>`;
   }
 
-  function pinHtml(place) {
+  function pinHtml(place, opts) {
     const ic = iconBody(place.icon || CAT_ICON[place.category || '其他']);
     const slug = place.cat || catSlug(place.category);
+    const number = opts && opts.number;
+    const badge = number ? `<b class="pin-no">${number}</b>` : '';
     return `<span class="pin pin-${slug}">`
-      + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg></span>`;
+      + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg>${badge}</span>`;
   }
 
   global.TravelCategories = {

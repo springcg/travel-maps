@@ -60,6 +60,8 @@
       link: place.link || '',
       note: place.note || '',
       note_key: noteKey,
+      manual: !!place.manual,
+      source_label: place.source_label || (place.manual ? '手动添加' : ''),
     };
   }
 
@@ -71,7 +73,7 @@
     return name || '攻略地图';
   }
 
-  function buildData({ title, city, source, groups, groupMode, id, generated }) {
+  function buildData({ title, city, source, groups, groupMode, id, generated, route }) {
     const outGroups = [];
     const pending = [];
     const seen = new Set();
@@ -142,6 +144,7 @@
       groups: outGroups,
       pending,
       center: located ? [Number((sumLat / located).toFixed(6)), Number((sumLng / located).toFixed(6))] : null,
+      ...(route ? { route } : {}),
     };
   }
 
@@ -165,6 +168,24 @@
       groupMode: 'collection',
       id: found.id,
       generated: found.generated,
+    });
+  }
+
+  function fromRoute(col, resolvePlace, opts) {
+    const found = opts || {};
+    const order = col && col.route && Array.isArray(col.route.order) ? col.route.order : [];
+    const places = order.map(resolvePlace).filter(Boolean);
+    const located = places.filter((place) => Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng)));
+    const title = found.title || (col ? col.name : '路线');
+    return buildData({
+      title,
+      city: found.city || '',
+      source: found.source || '我的收藏 · 路线',
+      groups: [{ title, category: '其他', key: `route:${col ? col.id : ''}`, places: located }],
+      groupMode: 'route',
+      id: found.id,
+      generated: found.generated,
+      route: { color: (col && col.color) || '#1f6f6b', title },
     });
   }
 
@@ -268,5 +289,5 @@
     return { title: doc.title, groups: doc.stats.groups, total: doc.stats.total };
   }
 
-  global.TravelExport = { buildData, fromCollections, fromPlaces, download, siteBase };
+  global.TravelExport = { buildData, fromCollections, fromRoute, fromPlaces, download, siteBase };
 })(window);

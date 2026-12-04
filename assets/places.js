@@ -22,6 +22,7 @@
     byId: new Map(),
     markerById: new Map(),
     indexMaps: [],
+    numbers: new Map(),
   };
 
   let map = null;
@@ -39,15 +40,33 @@
     return window.TravelCollectionsUI.starLabel(count);
   }
 
+  function numbersFor(places) {
+    const groups = new Map();
+    places.forEach((place) => {
+      const title = (place.sources || [])[0]?.title || place.city || '未分类攻略';
+      if (!groups.has(title)) groups.set(title, []);
+      groups.get(title).push(place);
+    });
+    const numbers = new Map();
+    let n = 1;
+    groups.forEach((items) => items.forEach((place) => {
+      numbers.set(place.placeId, n);
+      n += 1;
+    }));
+    return numbers;
+  }
+
   function placeRow(place) {
     const cols = LIB.collectionsOf(place.placeId);
     const amap = amapUrl(place);
     const srcs = (place.sources || []).slice(1).map((s) => sourceTag(s.title)).join('');
     const sub = [place.category || '其他', place.subtype, place.address].filter(Boolean).map(esc).join(' · ');
+    const no = state.numbers.get(place.placeId);
+    const manual = place.manual ? '<span class="manual-tag">手动添加</span>' : '';
     return `<article class="all-row" data-pid="${esc(place.placeId)}">
-      <i class="pl-dot" style="background:var(--${catSlug(place.category)})"></i>
+      <span class="all-no" style="background:var(--${catSlug(place.category)})">${no || ''}</span>
       <div class="all-row-main">
-        <strong>${esc(place.name)}</strong>
+        <strong>${esc(place.name)}</strong>${manual}
         <small>${sub || '暂无地址'}</small>
         <div class="all-tags"><span class="all-src-tags">${srcs}</span><span class="all-col-tags">${collectionTags(cols)}</span></div>
       </div>
@@ -123,7 +142,7 @@
     places.filter(hasCoord).forEach((place) => {
       const icon = L.divIcon({
         className: 'pin-wrap',
-        html: pinHtml(place),
+        html: pinHtml(place, { number: state.numbers.get(place.placeId) }),
         iconSize: [34, 34],
         iconAnchor: [17, 17],
         popupAnchor: [0, -18],
@@ -155,6 +174,7 @@
 
   function render({ fit = false } = {}) {
     state.visible = filtered();
+    state.numbers = numbersFor(state.visible);
     renderList(state.visible);
     renderMap(state.visible, fit);
     updateMeta();

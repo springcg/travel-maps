@@ -22,6 +22,18 @@
     return { version: VERSION, places: {}, collections: [] };
   }
 
+  function normalizeRoute(route, ids) {
+    const raw = route && Array.isArray(route.order) ? route.order : [];
+    const seen = new Set();
+    const order = [];
+    raw.forEach((id) => {
+      if (typeof id !== 'string' || !ids.includes(id) || seen.has(id)) return;
+      seen.add(id);
+      order.push(id);
+    });
+    return { order };
+  }
+
   function normalize(data) {
     const lib = emptyLibrary();
     if (!data || typeof data !== 'object') return lib;
@@ -39,6 +51,8 @@
         source_map: String(p.source_map || ''),
         note: String(p.note || ''),
         poi_id: String(p.poi_id || (id.startsWith('name:') ? '' : id)),
+        manual: !!p.manual,
+        source_label: String(p.source_label || ''),
       };
     });
     (Array.isArray(data.collections) ? data.collections : []).forEach((c, index) => {
@@ -50,6 +64,7 @@
         color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : COLORS[index % COLORS.length],
         created_at: String(c.created_at || ''),
         poi_ids: [...new Set(ids)],
+        route: normalizeRoute(c.route, [...new Set(ids)]),
       });
     });
     if (data.version !== VERSION) return emptyLibrary();
@@ -100,7 +115,7 @@
     if (!col) {
       col = {
         id: 'default', name: DEFAULT_NAME, color: nextColor(),
-        created_at: new Date().toISOString(), poi_ids: [],
+        created_at: new Date().toISOString(), poi_ids: [], route: { order: [] },
       };
       if (current.collections.some((c) => c.id === 'default')) col.id = uid();
       current.collections.unshift(col);
@@ -169,7 +184,7 @@
       if (!col) {
         col = {
           id: uid(), name, color: nextColor(),
-          created_at: new Date().toISOString(), poi_ids: [],
+          created_at: new Date().toISOString(), poi_ids: [], route: { order: [] },
         };
         current.collections.push(col);
       }
@@ -178,7 +193,7 @@
       if (!col && newName) {
         col = {
           id: uid(), name: String(newName).trim(), color: nextColor(),
-          created_at: new Date().toISOString(), poi_ids: [],
+          created_at: new Date().toISOString(), poi_ids: [], route: { order: [] },
         };
         current.collections.push(col);
       }
@@ -198,7 +213,7 @@
     if (existing) return existing;
     const col = {
       id: uid(), name: trimmed, color: nextColor(),
-      created_at: new Date().toISOString(), poi_ids: [],
+      created_at: new Date().toISOString(), poi_ids: [], route: { order: [] },
     };
     current.collections.push(col);
     save();
@@ -236,10 +251,100 @@
     if (on && i === -1) col.poi_ids.push(id);
     if (!on && i !== -1) {
       col.poi_ids.splice(i, 1);
+      dropFromRoute(col, id);
       pruneIfUnused(id);
     }
     save();
     return !!on;
+  }
+
+  function dropFromRoute(col, id) {
+    if (!col.route || !Array.isArray(col.route.order)) return;
+    col.route.order = col.route.order.filter((x) => x !== id);
+  }
+
+  function routeOf(col) {
+    return col && col.route && Array.isArray(col.route.order) ? col.route.order.slice() : [];
+  }
+
+  function setRouteOrder(collectionId, order) {
+    const col = collection(collectionId);
+    if (!col) throw new Error('收藏夹不存在');
+    const valid = new Set(col.poi_ids);
+    const seen = new Set();
+    const next = [];
+    (Array.isArray(order) ? order : []).forEach((id) => {
+      if (typeof id !== 'string' || !valid.has(id) || seen.has(id)) return;
+      seen.add(id);
+      next.push(id);
+    });
+    col.route = { order: next };
+    save();
+    return next;
+  }
+
+  function addToRoute(collectionId, id) {
+    const col = collection(collectionId);
+    if (!col) throw new Error('收藏夹不存在');
+    if (!col.poi_ids.includes(id)) throw new Error('地点不在收藏夹里');
+    const order = routeOf(col);
+    if (!order.includes(id)) {
+      order.push(id);
+      col.route = { order };
+      save();
+    }
+    return routeOf(col);
+  }
+
+  function removeFromRoute(collectionId, id) {
+    const col = collection(collectionId);
+    if (!col) throw new Error('收藏夹不存在');
+    dropFromRoute(col, id);
+    save();
+    return routeOf(col);
+  }
+
+  function moveRoute(collectionId, id, delta) {
+    const col = collection(collectionId);
+    if (!col) throw new Error('收藏夹不存在');
+    const order = routeOf(col);
+    const from = order.indexOf(id);
+    if (from === -1) return order;
+    const to = Math.max(0, Math.min(order.length - 1, from + delta));
+    if (to === from) return order;
+    order.splice(from, 1);
+    order.splice(to, 0, id);
+    col.route = { order };
+    save();
+    return order;
+  }
+
+  function addManualPlace(fields, collectionId) {
+    const f = fields || {};
+    const name = String(f.name || '').trim();
+    if (!name) throw new Error('地点名称不能为空');
+    const lat = num(f.lat);
+    const lng = num(f.lng);
+    if (lat === null || lng === null) throw new Error('请先在地图上选一个位置');
+    const id = `manual:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    current.places[id] = {
+      name,
+      city: String(f.city || ''),
+      lng,
+      lat,
+      category: String(f.category || '其他'),
+      address: String(f.address || ''),
+      source_map: '',
+      note: String(f.note || ''),
+      poi_id: id,
+      manual: true,
+      source_label: '手动添加',
+    };
+    const col = collectionId ? collection(collectionId) : defaultCollection();
+    if (!col) throw new Error('收藏夹不存在');
+    if (!col.poi_ids.includes(id)) col.poi_ids.push(id);
+    save();
+    return { id, collection: col };
   }
 
   function removeEverywhere(entryOrId) {
@@ -249,6 +354,7 @@
       const i = c.poi_ids.indexOf(id);
       if (i !== -1) {
         c.poi_ids.splice(i, 1);
+        dropFromRoute(c, id);
         removed += 1;
       }
     });
@@ -264,6 +370,7 @@
     cols.forEach((c) => {
       const i = c.poi_ids.indexOf(id);
       if (i !== -1) c.poi_ids.splice(i, 1);
+      dropFromRoute(c, id);
     });
     pruneIfUnused(id);
     save();
@@ -468,6 +575,12 @@
     renameCollection,
     deleteCollection,
     setMembership,
+    routeOf,
+    setRouteOrder,
+    addToRoute,
+    removeFromRoute,
+    moveRoute,
+    addManualPlace,
     removeEverywhere,
     removeFromCollections,
     totalCollected,

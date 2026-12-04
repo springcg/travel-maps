@@ -25,6 +25,8 @@ let map = null;
 let geo = null;
 const markers = {};
 const allEntries = [];
+const entryNumbers = new Map();
+let routeLayer = null;
 
 const sidebarEl = document.getElementById('sidebar');
 const sheetBar = document.getElementById('sheetBar');
@@ -388,6 +390,26 @@ function setupCollectTools() {
       });
     }
   }
+
+  const addPlaceBtn = document.getElementById('addPlaceBtn');
+  if (addPlaceBtn) {
+    addPlaceBtn.addEventListener('click', () => {
+      if (!LIB || !window.TravelManualPlace) {
+        banner('手动添加模块未加载，请刷新页面重试。', true);
+        return;
+      }
+      if (!LIB.collections().length) LIB.defaultCollection();
+      window.TravelManualPlace.open({
+        lib: LIB,
+        city: DATA.city || '',
+        defaultCollectionId: null,
+        pickLocation: () => window.TravelManualPlace.pickOnMap(map, '在地图上点一下选择位置'),
+        onSaved: (saved, col) => {
+          banner(`已加入「${col.name}」，可在我的收藏里继续编辑。`, true);
+        },
+      });
+    });
+  }
 }
 
 function banner(text, autoHide) {
@@ -501,9 +523,10 @@ function renderGroups() {
       btn.className = 'spot';
       btn.dataset.id = e.id;
       const sub = e.subtype && e.subtype !== e.category ? e.subtype + ' · ' : '';
+      const no = entryNumbers.get(e.id);
       btn.innerHTML =
-        pinHtml(e) +
-        `<span class="spot-text"><strong>${esc(e.name)}</strong>` +
+        pinHtml(e, { number: no }) +
+        `<span class="spot-text"><strong>${no ? `<span class="spot-no">${no}</span>` : ''}${esc(e.name)}</strong>` +
         `<small>${esc(sub + (e.address || e.adname || ''))}</small></span>`;
       btn.addEventListener('click', () => {
         if (selectMode) toggleSelect(e);
@@ -560,7 +583,7 @@ function popupHtml(e) {
       ${pinHtml(e)}
       <div><h3>${esc(e.name)}</h3>${original}</div>
     </div>
-    <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}</div>
+    <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
     ${note}${link}
     <div class="pop-cols"></div>
@@ -591,7 +614,7 @@ function initMap() {
   allEntries.forEach((e) => {
     const icon = L.divIcon({
       className: 'pin-wrap',
-      html: pinHtml(e),
+      html: pinHtml(e, { number: entryNumbers.get(e.id) }),
       iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18],
     });
     const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
@@ -631,6 +654,44 @@ function initMap() {
   } else {
     banner('暂无可定位地点，左侧保留来源和未定位项。');
   }
+  drawRouteLayer();
+  map.on('zoomend', () => { if (DATA && DATA.route) drawRouteLayer(); });
+}
+
+function drawRouteLayer() {
+  if (!map || !DATA || !DATA.route) return;
+  if (routeLayer) {
+    map.removeLayer(routeLayer);
+    routeLayer = null;
+  }
+  const byId = new Map(allEntries.map((e) => [e.id, e]));
+  const order = Array.isArray(DATA.route.order) && DATA.route.order.length
+    ? DATA.route.order
+    : allEntries.map((e) => e.id);
+  const entries = order.map((id) => byId.get(id))
+    .filter((e) => e && Number.isFinite(e.lat) && Number.isFinite(e.lng));
+  if (entries.length < 2) return;
+  const color = DATA.route.color || '#1f6f6b';
+  const group = L.layerGroup().addTo(map);
+  L.polyline(entries.map((e) => [e.lat, e.lng]), {
+    color, weight: 3, opacity: 0.9, lineCap: 'round', lineJoin: 'round',
+  }).addTo(group);
+  for (let i = 0; i < entries.length - 1; i += 1) {
+    const a = entries[i];
+    const b = entries[i + 1];
+    if (a.lat === b.lat && a.lng === b.lng) continue;
+    const pa = map.latLngToContainerPoint([a.lat, a.lng]);
+    const pb = map.latLngToContainerPoint([b.lat, b.lng]);
+    const mid = map.containerPointToLatLng([(pa.x + pb.x) / 2, (pa.y + pb.y) / 2]);
+    const angle = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI;
+    const icon = L.divIcon({
+      className: 'route-arrow-wrap',
+      html: `<svg class="route-arrow" viewBox="0 0 12 12" style="transform:rotate(${angle}deg)"><path d="M2 1.5 L10.5 6 L2 10.5 Z" fill="${color}"/></svg>`,
+      iconSize: [14, 14], iconAnchor: [7, 7],
+    });
+    L.marker(mid, { icon, interactive: false, keyboard: false }).addTo(group);
+  }
+  routeLayer = group;
 }
 
 function focusSpot(id) {
@@ -669,7 +730,7 @@ function detailHtml(e) {
       ${pinHtml(e)}
       <div><h3>${esc(e.name)}</h3>${original}</div>
     </div>
-    <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}</div>
+    <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
     ${note}
     <div class="detail-cols">${cols.length
@@ -845,6 +906,16 @@ async function boot() {
   DATA.stats = DATA.stats || { total: 0, located: 0, groups: 0, pending: 0 };
   DATA.cat_slug = DATA.cat_slug || {};
   DATA.groups.forEach((g) => (g.entries || []).forEach((e) => allEntries.push(e)));
+
+  if (DATA.route && Array.isArray(DATA.route.order) && DATA.route.order.length) {
+    const byId = new Map(allEntries.map((e) => [e.id, e]));
+    const ordered = DATA.route.order.map((id) => byId.get(id)).filter(Boolean);
+    const used = new Set(ordered.map((e) => e.id));
+    const rest = allEntries.filter((e) => !used.has(e.id));
+    allEntries.length = 0;
+    allEntries.push(...ordered, ...rest);
+  }
+  allEntries.forEach((e, index) => entryNumbers.set(e.id, index + 1));
 
   if (LIB) {
     let hydrated = false;
