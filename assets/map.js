@@ -3,6 +3,22 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));
 
+const ICONS = window.TRAVEL_ICONS || {};
+function iconBody(name) {
+  return ICONS[name] || ICONS['maki:marker'] || { v: '0 0 15 15', b: '' };
+}
+function legendIcon(name, slug) {
+  const ic = iconBody(name);
+  return `<i class="legend-icon legend-${slug}" style="background:var(--${slug})">`
+    + `<svg viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg></i>`;
+}
+function pinHtml(e) {
+  const ic = iconBody(e.icon);
+  return `<span class="pin pin-${e.cat}">`
+    + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg>`
+    + `<b class="pin-num">${e.num}</b></span>`;
+}
+
 const params = new URLSearchParams(location.search);
 const MAP_ID = params.get('id');
 
@@ -267,15 +283,18 @@ function renderHeader() {
   const s = DATA.stats;
   $('#stats').innerHTML =
     `<span class="chip"><b>${s.located}</b> / ${s.total} 个地点</span>` +
-    `<span class="chip"><b>${s.groups}</b> 片区域</span>` +
+    `<span class="chip"><b>${s.groups}</b> ${DATA.group_mode === 'category' ? '个类别' : '片区域'}</span>` +
     (s.pending ? `<span class="chip"><b>${s.pending}</b> 个未定位</span>` : '') +
     `<span class="chip" id="collectedStat" title="收藏到「默认收藏」，可在收藏地图里统一查看"><b>0</b> / ${s.total} 已收藏</span>`;
   updateCollectedStat();
 
+  const counts = {};
+  allEntries.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
   const cats = [...new Set(allEntries.map((e) => e.category))];
   $('#legend').innerHTML = cats.map((c) => {
     const slug = (DATA.cat_slug && DATA.cat_slug[c]) || 'other';
-    return `<span><i style="background:var(--${slug})"></i>${esc(c)}</span>`;
+    const icon = (DATA.category_icons && DATA.category_icons[c]) || 'maki:marker';
+    return `<span>${legendIcon(icon, slug)}${esc(c)} <b>${counts[c]}</b></span>`;
   }).join('');
 
   const topCity = document.getElementById('topCity');
@@ -291,7 +310,10 @@ function renderGroups() {
     const sec = document.createElement('section');
     sec.className = 'group';
     const h = document.createElement('h2');
-    h.innerHTML = `<span>${esc(g.title)}</span><em>${g.entries.length}</em>`;
+    const gslug = (DATA.cat_slug && DATA.cat_slug[g.category]) || 'other';
+    const gicon = (DATA.category_icons && DATA.category_icons[g.category]) || 'maki:marker';
+    h.innerHTML = `<span class="g-name">${legendIcon(gicon, gslug)}${esc(g.title)}</span>`
+      + `<em>${g.entries.length}</em>`;
     sec.appendChild(h);
 
     const list = document.createElement('div');
@@ -307,10 +329,11 @@ function renderGroups() {
       const btn = document.createElement('button');
       btn.className = 'spot';
       btn.dataset.id = e.id;
+      const sub = e.subtype && e.subtype !== e.category ? e.subtype + ' · ' : '';
       btn.innerHTML =
-        `<span class="pin pin-${e.cat}">${e.num}</span>` +
+        pinHtml(e) +
         `<span class="spot-text"><strong>${esc(e.name)}</strong>` +
-        `<small>${esc(e.address || e.adname || '')}</small></span>`;
+        `<small>${esc(sub + (e.address || e.adname || ''))}</small></span>`;
       btn.addEventListener('click', () => {
         if (selectMode) toggleSelect(e);
         else focusSpot(e.id);
@@ -365,10 +388,10 @@ function popupHtml(e) {
     : '';
   return `<div class="pop">
     <div class="pop-top">
-      <span class="pin pin-${e.cat}">${e.num}</span>
+      ${pinHtml(e)}
       <div><h3>${esc(e.name)}</h3>${original}</div>
     </div>
-    <div class="tag">${esc(e.category)}</div>
+    <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
     ${note}${link}
   </div>`;
@@ -401,8 +424,8 @@ function initMap() {
   allEntries.forEach((e) => {
     const icon = L.divIcon({
       className: 'pin-wrap',
-      html: `<span class="pin pin-${e.cat}">${e.num}</span>`,
-      iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -16]
+      html: pinHtml(e),
+      iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18]
     });
     const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
     marker.bindPopup(popupHtml(e), { maxWidth: 320 });
@@ -561,10 +584,10 @@ function detailHtml(e) {
   const done = isCollected(e);
   return `<button class="detail-back" type="button">← 返回列表</button>
     <div class="detail-top">
-      <span class="pin pin-${e.cat}">${e.num}</span>
+      ${pinHtml(e)}
       <div><h3>${esc(e.name)}</h3>${original}</div>
     </div>
-    <div class="tag">${esc(e.category)}</div>
+    <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
     ${note}
     <div class="detail-actions">
@@ -714,7 +737,7 @@ function setupSearch() {
       group.style.display = visible ? '' : 'none';
     });
     allEntries.forEach((e) => {
-      const text = [e.name, e.original_name, e.address, e.adname, e.category]
+      const text = [e.name, e.original_name, e.address, e.adname, e.category, e.subtype]
         .join(' ').toLowerCase();
       const hit = !q || text.includes(q);
       if (markers[e.id]) markers[e.id].setOpacity(hit ? 1 : 0.18);

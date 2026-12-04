@@ -10,12 +10,34 @@
       "date": "2026-12-02",
       "count": 22,
       "located": 22,
-      "groups": 10,
+      "groups": 1,
+      "group_mode": "category",
       "pending": 0,
       "categories": [
         "美食"
       ],
       "file": "maps/gz-2026-12-02.json",
+      "private": false
+    },
+    {
+      "id": "demo-categories",
+      "city": "广州",
+      "title": "分类与配色示例（混合类型）",
+      "date": "2026-12-02",
+      "count": 11,
+      "located": 11,
+      "groups": 6,
+      "group_mode": "category",
+      "pending": 0,
+      "categories": [
+        "景点",
+        "美食",
+        "住宿",
+        "购物",
+        "玩乐",
+        "交通"
+      ],
+      "file": "maps/demo-categories.json",
       "private": false
     }
   ]

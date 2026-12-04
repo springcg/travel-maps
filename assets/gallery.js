@@ -48,7 +48,7 @@ async function boot() {
         <h2>${esc(m.title || '未命名地图')}</h2>
         <div class="card-meta">
           <span><b>${m.count || 0}</b> 个地点</span>
-          <span><b>${m.groups || 0}</b> 片区域</span>
+          <span><b>${m.groups || 0}</b> ${m.group_mode === 'category' ? '个类别' : '片区域'}</span>
           ${pending}
         </div>
         <div class="chips">${chips}</div>

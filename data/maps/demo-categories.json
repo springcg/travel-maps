@@ -1,0 +1,313 @@
+{
+  "city": "广州",
+  "title": "分类与配色示例（混合类型）",
+  "source": "高德 POI 实测样本",
+  "generated": "2026-12-02",
+  "cat_slug": {
+    "景点": "sight",
+    "美食": "food",
+    "住宿": "stay",
+    "购物": "shop",
+    "玩乐": "play",
+    "交通": "transit",
+    "其他": "other"
+  },
+  "category_icons": {
+    "景点": "maki:attraction",
+    "美食": "maki:restaurant",
+    "住宿": "maki:lodging",
+    "购物": "maki:shop",
+    "玩乐": "maki:amusement-park",
+    "交通": "maki:rail"
+  },
+  "group_mode": "category",
+  "stats": {
+    "total": 11,
+    "located": 11,
+    "groups": 6,
+    "pending": 0,
+    "categories": {
+      "景点": 3,
+      "美食": 4,
+      "住宿": 1,
+      "购物": 1,
+      "玩乐": 1,
+      "交通": 1
+    }
+  },
+  "groups": [
+    {
+      "title": "景点",
+      "category": "景点",
+      "entries": [
+        {
+          "display_name": "广州塔",
+          "original_name": "广州塔",
+          "category": "景点",
+          "address": "阅江西路222号",
+          "adname": "海珠区",
+          "lng": 113.324521,
+          "lat": 23.106428,
+          "link": "https://www.amap.com/place/B00140WBI1",
+          "note": "城市地标，夜景与珠江景观。",
+          "name": "广州塔",
+          "poi_id": "B00140WBI1",
+          "cat": "sight",
+          "subtype": "国家级景点",
+          "typecode": "110202",
+          "type_category": "景点",
+          "cat_source": "agree",
+          "icon": "maki:attraction",
+          "num": 1,
+          "id": "s1"
+        },
+        {
+          "display_name": "沙面",
+          "original_name": "沙面",
+          "category": "景点",
+          "address": "荔湾区",
+          "adname": "荔湾区",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "link": "https://www.amap.com/place/B0FFHOSSGH",
+          "note": "欧陆建筑群，适合散步拍照。",
+          "name": "沙面",
+          "poi_id": "B0FFHOSSGH",
+          "cat": "sight",
+          "subtype": "",
+          "typecode": "190700",
+          "type_category": "其他",
+          "cat_source": "llm",
+          "icon": "maki:attraction",
+          "num": 2,
+          "id": "s2"
+        },
+        {
+          "display_name": "越秀公园",
+          "original_name": "越秀公园",
+          "category": "景点",
+          "address": "解放北路988号",
+          "adname": "越秀区",
+          "lng": 113.265561,
+          "lat": 23.140096,
+          "link": "https://www.amap.com/place/B00140BNNF",
+          "note": "五羊石像与镇海楼，市区老牌公园。",
+          "name": "越秀公园",
+          "poi_id": "B00140BNNF",
+          "cat": "sight",
+          "subtype": "公园",
+          "typecode": "110101",
+          "type_category": "景点",
+          "cat_source": "agree",
+          "icon": "maki:park",
+          "num": 3,
+          "id": "s3"
+        }
+      ]
+    },
+    {
+      "title": "美食",
+      "category": "美食",
+      "entries": [
+        {
+          "display_name": "围仔饮食店(鹅煲)",
+          "original_name": "围记大排档",
+          "category": "美食",
+          "address": "屏山东路与环山路交汇处东北100米",
+          "adname": "番禺区",
+          "lng": 113.293365,
+          "lat": 22.962994,
+          "link": "https://www.amap.com/place/B0FFGDK1LR",
+          "note": "视频里叫围记大排档；铁锅炒米粉 25 元、现烤烧鹅 85 元半只。",
+          "name": "围仔饮食店(鹅煲)",
+          "poi_id": "B0FFGDK1LR",
+          "cat": "food",
+          "subtype": "中餐厅",
+          "typecode": "050100",
+          "type_category": "美食",
+          "cat_source": "agree",
+          "icon": "maki:restaurant",
+          "num": 4,
+          "id": "s4"
+        },
+        {
+          "display_name": "妙香粥粉面(市新路店)",
+          "original_name": "妙香粥粉面",
+          "category": "美食",
+          "address": "螺山路1089号靠近蔡边一村蔡一村",
+          "adname": "番禺区",
+          "lng": 113.38004,
+          "lat": 22.965718,
+          "link": "https://www.amap.com/place/B0FFF9OZU0",
+          "note": "干蒸 15 元 18 个、牛肉丸 10 元 3 个；点心现包现蒸，凤爪用抽屉蒸。",
+          "name": "妙香粥粉面(市新路店)",
+          "poi_id": "B0FFF9OZU0",
+          "cat": "food",
+          "subtype": "中餐厅",
+          "typecode": "050100",
+          "type_category": "美食",
+          "cat_source": "agree",
+          "icon": "maki:restaurant",
+          "num": 5,
+          "id": "s5"
+        },
+        {
+          "display_name": "文记手工河粉(星玺广场店)",
+          "original_name": "文记",
+          "category": "美食",
+          "address": "西华路418号金平大厦1153档",
+          "adname": "荔湾区",
+          "lng": 113.251142,
+          "lat": 23.129937,
+          "link": "https://www.amap.com/place/B0G2RUJDWH",
+          "note": "牛杂手工粉 18 元，牛肚大块、分量足，粉弹滑入味；手工现做。",
+          "name": "文记手工河粉(星玺广场店)",
+          "poi_id": "B0G2RUJDWH",
+          "cat": "food",
+          "subtype": "中餐厅",
+          "typecode": "050100",
+          "type_category": "美食",
+          "cat_source": "agree",
+          "icon": "maki:restaurant",
+          "num": 6,
+          "id": "s6"
+        },
+        {
+          "display_name": "食盈碗仔翅(星玺广场店)",
+          "original_name": "食盈",
+          "category": "美食",
+          "address": "西华路金平大厦星玺广场1152街铺(134、4号车站后面,靠近金花街街口,停车场出口位置)",
+          "adname": "荔湾区",
+          "lng": 113.251097,
+          "lat": 23.129904,
+          "link": "https://www.amap.com/place/B0FFF3V18I",
+          "note": "碗仔翅 20 元，真材实料、料足味鲜，牛肉给得多。",
+          "name": "食盈碗仔翅(星玺广场店)",
+          "poi_id": "B0FFF3V18I",
+          "cat": "food",
+          "subtype": "快餐厅",
+          "typecode": "050300",
+          "type_category": "美食",
+          "cat_source": "agree",
+          "icon": "maki:fast-food",
+          "num": 7,
+          "id": "s7"
+        }
+      ]
+    },
+    {
+      "title": "住宿",
+      "category": "住宿",
+      "entries": [
+        {
+          "display_name": "白天鹅宾馆",
+          "original_name": "白天鹅宾馆",
+          "category": "住宿",
+          "address": "沙面岛沙面南街1号",
+          "adname": "荔湾区",
+          "lng": 113.24255,
+          "lat": 23.105878,
+          "link": "https://www.amap.com/place/B00140UFE8",
+          "note": "沙面江边的老牌五星酒店。",
+          "name": "白天鹅宾馆",
+          "poi_id": "B00140UFE8",
+          "cat": "stay",
+          "subtype": "五星级宾馆",
+          "typecode": "100102|050000",
+          "type_category": "住宿",
+          "cat_source": "agree",
+          "icon": "maki:lodging",
+          "num": 8,
+          "id": "s8"
+        }
+      ]
+    },
+    {
+      "title": "购物",
+      "category": "购物",
+      "entries": [
+        {
+          "display_name": "天河城",
+          "original_name": "天河城",
+          "category": "购物",
+          "address": "天河南街道南一路社区天河路208号",
+          "adname": "天河区",
+          "lng": 113.322642,
+          "lat": 23.132291,
+          "link": "https://www.amap.com/place/B00141UE4E",
+          "note": "天河路商圈的大型商场。",
+          "name": "天河城",
+          "poi_id": "B00141UE4E",
+          "cat": "shop",
+          "subtype": "购物中心",
+          "typecode": "060101",
+          "type_category": "购物",
+          "cat_source": "agree",
+          "icon": "maki:shop",
+          "num": 9,
+          "id": "s9"
+        }
+      ]
+    },
+    {
+      "title": "玩乐",
+      "category": "玩乐",
+      "entries": [
+        {
+          "display_name": "长隆欢乐世界",
+          "original_name": "长隆欢乐世界",
+          "category": "玩乐",
+          "address": "汉溪大道299号",
+          "adname": "番禺区",
+          "lng": 113.329601,
+          "lat": 22.999065,
+          "link": "https://www.amap.com/place/B00140H7SM",
+          "note": "番禺主题乐园。",
+          "name": "长隆欢乐世界",
+          "poi_id": "B00140H7SM",
+          "cat": "play",
+          "subtype": "游乐场",
+          "typecode": "080501",
+          "type_category": "玩乐",
+          "cat_source": "agree",
+          "icon": "maki:amusement-park",
+          "num": 10,
+          "id": "s10"
+        }
+      ]
+    },
+    {
+      "title": "交通",
+      "category": "交通",
+      "entries": [
+        {
+          "display_name": "广州南站",
+          "original_name": "广州南站",
+          "category": "交通",
+          "address": "石山大道南中15号",
+          "adname": "番禺区",
+          "lng": 113.269097,
+          "lat": 22.988344,
+          "link": "https://www.amap.com/place/B00140VAP3",
+          "note": "高铁到达/出发枢纽。",
+          "name": "广州南站",
+          "poi_id": "B00140VAP3",
+          "cat": "transit",
+          "subtype": "火车站",
+          "typecode": "150200",
+          "type_category": "交通",
+          "cat_source": "agree",
+          "icon": "maki:rail",
+          "num": 11,
+          "id": "s11"
+        }
+      ]
+    }
+  ],
+  "pending": [],
+  "id": "demo-categories",
+  "center": [
+    23.069878,
+    113.288566
+  ]
+}
