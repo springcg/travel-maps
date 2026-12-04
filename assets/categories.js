@@ -29,10 +29,8 @@
   function pinHtml(place) {
     const ic = iconBody(place.icon || CAT_ICON[place.category || '其他']);
     const slug = place.cat || catSlug(place.category);
-    const num = place.num !== null && place.num !== undefined && place.num !== ''
-      ? `<b class="pin-num">${esc(place.num)}</b>` : '';
     return `<span class="pin pin-${slug}">`
-      + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg>${num}</span>`;
+      + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg></span>`;
   }
 
   global.TravelCategories = {

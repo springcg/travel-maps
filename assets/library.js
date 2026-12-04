@@ -275,17 +275,77 @@
     return ids.size;
   }
 
-  function exportJSON() {
+  function exportFileName() {
+    return `travel-library-${new Date().toISOString().slice(0, 10)}.json`;
+  }
+
+  function sanitizeFileName(value) {
+    const cleaned = String(value || '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[. ]+$/, '')
+      .slice(0, 80);
+    if (!cleaned) return exportFileName();
+    return /\.json$/i.test(cleaned) ? cleaned : `${cleaned}.json`;
+  }
+
+  function exportJSON(name) {
     const text = JSON.stringify(current, null, 2);
     const blob = new Blob([text], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `travel-library-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = sanitizeFileName(name);
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function ensureExportDialog() {
+    let dlg = document.getElementById('exportDialog');
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.id = 'exportDialog';
+    dlg.className = 'collect-dialog export-dialog';
+    dlg.innerHTML = `
+      <h3>导出收藏</h3>
+      <p class="dialog-hint">将把本机浏览器里的全部收藏保存为 JSON 文件。文件只保存在你的设备上，不会上传到任何服务器。</p>
+      <div class="export-summary" id="exportSummary"></div>
+      <label class="export-name-label" for="exportName">文件名<span>（.json 会自动补上）</span></label>
+      <input id="exportName" class="export-name" type="text" maxlength="80" autocomplete="off" spellcheck="false">
+      <div class="dialog-actions">
+        <button class="tool-btn" type="button" data-role="cancel">取消</button>
+        <button class="primary-btn" type="button" data-role="confirm">导出</button>
+      </div>`;
+    document.body.appendChild(dlg);
+    dlg.querySelector('[data-role="cancel"]').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+    dlg.querySelector('[data-role="confirm"]').addEventListener('click', () => {
+      const name = dlg.querySelector('#exportName').value;
+      dlg.close();
+      exportJSON(name);
+    });
+    dlg.querySelector('#exportName').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        dlg.querySelector('[data-role="confirm"]').click();
+      }
+    });
+    return dlg;
+  }
+
+  function openExportDialog() {
+    const dlg = ensureExportDialog();
+    dlg.querySelector('#exportSummary').innerHTML =
+      `<span class="chip"><b>${current.collections.length}</b> 个收藏夹</span>`
+      + `<span class="chip"><b>${totalCollected()}</b> 个地点</span>`;
+    const input = dlg.querySelector('#exportName');
+    input.value = exportFileName();
+    dlg.showModal();
+    input.focus();
+    input.select();
   }
 
   function importJSON(text) {
@@ -361,7 +421,7 @@
     if (ex) {
       ex.addEventListener('click', (ev) => {
         ev.preventDefault();
-        exportJSON();
+        openExportDialog();
       });
     }
     const im = document.querySelector(importSelector);
@@ -412,6 +472,7 @@
     removeFromCollections,
     totalCollected,
     exportJSON,
+    openExportDialog,
     importJSON,
     migrateLegacy,
     bindIO,
