@@ -5,7 +5,9 @@ const { amapUrl } = window.TravelData;
 const IS_MOBILE = window.TravelCore.isMobileDevice;
 
 const params = new URLSearchParams(location.search);
-const MAP_ID = params.get('id');
+const EMBEDDED_DATA = window.__MAP_DATA__ || null;
+const MAP_ID = window.__MAP_ID__ || params.get('id') || (EMBEDDED_DATA && EMBEDDED_DATA.id) || null;
+const STANDALONE = !!window.__STANDALONE__;
 const GROUP_KEY = `travel-groups-collapsed:${MAP_ID}`;
 let collapsedGroups = new Set();
 try {
@@ -37,6 +39,7 @@ const sheet = window.TravelSheet.create({
 let detailEntry = null;
 let selectMode = false;
 const selected = new Set();
+const activeCats = new Set();
 let pickerEl = null;
 let pickerEntry = null;
 let pickerAnchor = null;
@@ -45,6 +48,7 @@ let openPopupEntry = null;
 function isCollected(e) { return !!LIB && LIB.isCollected(e); }
 
 function noteKey(e) {
+  if (e && e.note_key) return e.note_key;
   const id = LIB ? LIB.placeId(e) : (e.poi_id || e.name);
   return `${MAP_ID}:${id}`;
 }
@@ -268,7 +272,7 @@ function setSelectMode(on) {
   document.body.classList.toggle('select-mode', selectMode);
   const btn = document.getElementById('selectBtn');
   if (btn) {
-    btn.textContent = selectMode ? '退出选择' : '选择地点';
+    btn.textContent = selectMode ? '退出选择' : '选择';
     btn.classList.toggle('active', selectMode);
   }
   const bar = document.getElementById('selectBar');
@@ -359,7 +363,31 @@ function setupCollectTools() {
   if (dlgCancel) dlgCancel.addEventListener('click', () => document.getElementById('collectionDialog').close());
   const dlgOk = document.getElementById('collectionConfirm');
   if (dlgOk) dlgOk.addEventListener('click', confirmAddToCollection);
-  if (LIB) LIB.bindIO('#libExport', '#libImport');
+
+  const exportBtn = document.getElementById('exportHtml');
+  if (exportBtn) {
+    if (STANDALONE) {
+      exportBtn.hidden = true;
+    } else {
+      exportBtn.addEventListener('click', async () => {
+        if (!window.TravelExport) {
+          banner('导出模块未加载，请刷新页面重试。', true);
+          return;
+        }
+        const label = exportBtn.textContent;
+        exportBtn.disabled = true;
+        exportBtn.textContent = '导出中…';
+        try {
+          await window.TravelExport.download({ data: DATA, id: MAP_ID, title: DATA.title });
+        } catch (err) {
+          banner('导出失败：' + err.message, true);
+        } finally {
+          exportBtn.disabled = false;
+          exportBtn.textContent = label;
+        }
+      });
+    }
+  }
 }
 
 function banner(text, autoHide) {
@@ -370,29 +398,47 @@ function banner(text, autoHide) {
   if (autoHide) banner._timer = setTimeout(() => { el.hidden = true; }, 4000);
 }
 
+function renderLegend() {
+  const legend = $('#legend');
+  if (!legend) return;
+  const counts = {};
+  allEntries.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
+  const cats = [...new Set(allEntries.map((e) => e.category))];
+  const allOn = activeCats.size === 0;
+  legend.innerHTML = `<button class="legend-chip${allOn ? ' on' : ''}" type="button" data-cat="" aria-pressed="${allOn}">全部 <b>${allEntries.length}</b></button>`
+    + cats.map((cat) => {
+      const slug = (DATA.cat_slug && DATA.cat_slug[cat]) || 'other';
+      const icon = (DATA.category_icons && DATA.category_icons[cat]) || 'maki:marker';
+      const on = activeCats.has(cat);
+      const cls = activeCats.size ? (on ? ' on' : ' off') : '';
+      return `<button class="legend-chip${cls}" type="button" data-cat="${esc(cat)}" aria-pressed="${on}">`
+        + `${legendIcon(icon, slug)}${esc(cat)} <b>${counts[cat]}</b></button>`;
+    }).join('');
+}
+
 function renderHeader() {
-  document.title = (DATA.city ? DATA.city + ' · ' : '') + '攻略地图';
+  document.title = DATA.document_title || ((DATA.city ? DATA.city + ' · ' : '') + '攻略地图');
   $('#title').textContent = DATA.title || (DATA.city + ' 攻略地图');
   $('#city').textContent = DATA.city ? '城市：' + DATA.city : '';
   $('#source').textContent = DATA.source ? '来源：' + DATA.source : '';
   $('#source').title = DATA.source || '';
 
   const s = DATA.stats;
+  const groupWord = DATA.group_mode === 'category'
+    ? '个类别'
+    : DATA.group_mode === 'collection'
+      ? '个收藏夹'
+      : DATA.group_mode === 'source'
+        ? '个攻略'
+        : '片区域';
   $('#stats').innerHTML =
     `<span class="chip"><b>${s.located}</b> / ${s.total} 个地点</span>`
-    + `<span class="chip"><b>${s.groups}</b> ${DATA.group_mode === 'category' ? '个类别' : '片区域'}</span>`
+    + `<span class="chip"><b>${s.groups}</b> ${groupWord}</span>`
     + (s.pending ? `<span class="chip"><b>${s.pending}</b> 个未定位</span>` : '')
     + `<span class="chip" id="collectedStat" title="收藏到收藏夹，可在收藏地图里统一查看"><b>0</b> / ${s.total} 已收藏</span>`;
   updateCollectedStat();
 
-  const counts = {};
-  allEntries.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
-  const cats = [...new Set(allEntries.map((e) => e.category))];
-  $('#legend').innerHTML = cats.map((c) => {
-    const slug = (DATA.cat_slug && DATA.cat_slug[c]) || 'other';
-    const icon = (DATA.category_icons && DATA.category_icons[c]) || 'maki:marker';
-    return `<span>${legendIcon(icon, slug)}${esc(c)} <b>${counts[c]}</b></span>`;
-  }).join('');
+  renderLegend();
 
   const topCity = document.getElementById('topCity');
   if (topCity) topCity.textContent = DATA.city ? `${DATA.city} · 攻略地图` : '攻略地图';
@@ -404,14 +450,16 @@ function renderGroups() {
   const root = $('#groups');
   root.innerHTML = '';
   DATA.groups.forEach((g, index) => {
+    const gkey = g.key || g.category;
     const sec = document.createElement('section');
     sec.className = 'group';
-    sec.dataset.category = g.category;
+    sec.dataset.category = gkey;
+    sec.dataset.cat = g.category || '';
     const h = document.createElement('h2');
     const gslug = (DATA.cat_slug && DATA.cat_slug[g.category]) || 'other';
-    const gicon = (DATA.category_icons && DATA.category_icons[g.category]) || 'maki:marker';
+    const gicon = (DATA.category_icons && DATA.category_icons[g.title]) || DATA.category_icons?.[g.category] || 'maki:marker';
     const listId = `group-${index}`;
-    const collapsed = collapsedGroups.has(g.category);
+    const collapsed = collapsedGroups.has(gkey);
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'group-toggle';
@@ -434,8 +482,8 @@ function renderGroups() {
       toggle.setAttribute('aria-expanded', String(open));
       toggle.title = open ? '收起地点列表' : '展开地点列表';
       toggle.setAttribute('aria-label', `${toggle.title}：${g.title}`);
-      if (open) collapsedGroups.delete(g.category);
-      else collapsedGroups.add(g.category);
+      if (open) collapsedGroups.delete(gkey);
+      else collapsedGroups.add(gkey);
       try {
         localStorage.setItem(GROUP_KEY, JSON.stringify([...collapsedGroups]));
       } catch (e) {}
@@ -689,37 +737,57 @@ function setupGeolocation() {
   }
 }
 
+function applyFilters() {
+  const q = ($('#search')?.value || '').trim().toLowerCase();
+  document.querySelectorAll('.group').forEach((group) => {
+    const catOk = !activeCats.size || activeCats.has(group.dataset.cat || '');
+    let visible = 0;
+    group.querySelectorAll('.spot').forEach((spot) => {
+      const hit = catOk && (!q || spot.textContent.toLowerCase().includes(q));
+      spot.style.display = hit ? '' : 'none';
+      if (hit) visible += 1;
+    });
+    group.style.display = visible ? '' : 'none';
+    const list = group.querySelector('.group-list');
+    const toggle = group.querySelector('.group-toggle');
+    if (list && toggle && visible) {
+      if (q || activeCats.size) {
+        list.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+      } else {
+        const collapsed = collapsedGroups.has(group.dataset.category || '');
+        list.hidden = collapsed;
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+      }
+    }
+  });
+  allEntries.forEach((e) => {
+    const catOk = !activeCats.size || activeCats.has(e.category);
+    const text = [e.name, e.original_name, e.address, e.adname, e.category, e.subtype]
+      .join(' ').toLowerCase();
+    const hit = catOk && (!q || text.includes(q));
+    const marker = markers[e.id];
+    if (!marker) return;
+    marker.setOpacity(catOk ? (hit ? 1 : 0.18) : 0);
+    const el = marker.getElement();
+    if (el) el.style.pointerEvents = catOk ? '' : 'none';
+  });
+}
+
 function setupSearch() {
   const input = $('#search');
-  input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase();
-    document.querySelectorAll('.group').forEach((group) => {
-      let visible = 0;
-      group.querySelectorAll('.spot').forEach((spot) => {
-        const hit = !q || spot.textContent.toLowerCase().includes(q);
-        spot.style.display = hit ? '' : 'none';
-        if (hit) visible += 1;
-      });
-      group.style.display = visible ? '' : 'none';
-      const list = group.querySelector('.group-list');
-      const toggle = group.querySelector('.group-toggle');
-      if (list && toggle && visible) {
-        if (q) {
-          list.hidden = false;
-          toggle.setAttribute('aria-expanded', 'true');
-        } else {
-          const collapsed = collapsedGroups.has(group.dataset.category || '');
-          list.hidden = collapsed;
-          toggle.setAttribute('aria-expanded', String(!collapsed));
-        }
-      }
-    });
-    allEntries.forEach((e) => {
-      const text = [e.name, e.original_name, e.address, e.adname, e.category, e.subtype]
-        .join(' ').toLowerCase();
-      const hit = !q || text.includes(q);
-      if (markers[e.id]) markers[e.id].setOpacity(hit ? 1 : 0.18);
-    });
+  if (input) input.addEventListener('input', applyFilters);
+  const legend = $('#legend');
+  if (!legend) return;
+  legend.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-cat]');
+    if (!btn) return;
+    const cat = btn.dataset.cat || '';
+    if (!cat) activeCats.clear();
+    else if (activeCats.has(cat)) activeCats.delete(cat);
+    else activeCats.add(cat);
+    renderLegend();
+    applyFilters();
   });
 }
 
@@ -727,18 +795,23 @@ function fail(message) {
   const title = document.getElementById('title');
   if (title) title.textContent = '地图加载失败';
   const groups = document.getElementById('groups');
-  if (groups) groups.innerHTML = `<p class="load-error">${message}<br><a href="./">返回地图库</a></p>`;
+  const home = (window.__SITE_META__ && window.__SITE_META__.site_url)
+    ? `${window.__SITE_META__.site_url.replace(/\/?$/, '/')}maps.html`
+    : 'maps.html';
+  if (groups) groups.innerHTML = `<p class="load-error">${message}<br><a href="${home}">返回地图库</a></p>`;
   banner(message);
 }
 
 async function loadSiteMeta() {
   const el = document.getElementById('dataSource');
   if (!el) return;
-  let index = null;
-  try {
-    const res = await fetch('data/index.json', { cache: 'no-cache' });
-    if (res.ok) index = await res.json();
-  } catch (e) {}
+  let index = window.__SITE_META__ || null;
+  if (!index && !STANDALONE) {
+    try {
+      const res = await fetch('data/index.json', { cache: 'no-cache' });
+      if (res.ok) index = await res.json();
+    } catch (e) {}
+  }
   const updated = DATA.generated ? ` · 生成于 ${esc(DATA.generated)}` : '';
   if (index && index.repo_url) {
     el.innerHTML = `数据来源：<a href="${esc(index.repo_url)}" target="_blank" rel="noopener">GitHub</a>${updated}`;
@@ -748,19 +821,23 @@ async function loadSiteMeta() {
 }
 
 async function boot() {
-  if (!MAP_ID) {
-    location.replace('./');
-    return;
-  }
-  try {
-    const res = await fetch(`data/maps/${encodeURIComponent(MAP_ID)}.json`, { cache: 'no-cache' });
-    if (!res.ok) {
-      throw new Error(res.status === 404 ? '没有找到这张地图' : `请求失败（HTTP ${res.status}）`);
+  if (EMBEDDED_DATA) {
+    DATA = EMBEDDED_DATA;
+  } else {
+    if (!MAP_ID) {
+      location.replace('maps.html');
+      return;
     }
-    DATA = await res.json();
-  } catch (err) {
-    fail(`地图「${esc(MAP_ID)}」加载失败：${esc(err.message)}。`);
-    return;
+    try {
+      const res = await fetch(`data/maps/${encodeURIComponent(MAP_ID)}.json`, { cache: 'no-cache' });
+      if (!res.ok) {
+        throw new Error(res.status === 404 ? '没有找到这张地图' : `请求失败（HTTP ${res.status}）`);
+      }
+      DATA = await res.json();
+    } catch (err) {
+      fail(`地图「${esc(MAP_ID)}」加载失败：${esc(err.message)}。`);
+      return;
+    }
   }
 
   DATA.groups = DATA.groups || [];
@@ -785,6 +862,7 @@ async function boot() {
   setupSearch();
   setupCollectTools();
   initMap();
+  applyFilters();
   sheet?.applyLayout();
   setupGeolocation();
   loadSiteMeta();

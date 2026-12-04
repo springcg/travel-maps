@@ -3,6 +3,24 @@
   'use strict';
 
   const AMAP_URL = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
+  // 标准瓦片只到 18 级；19 级要换 wprd 的 style=7 才有图，否则是空白占位图
+  const AMAP_DEEP_URL = 'https://wprd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}';
+
+  function createAmapLayer(options) {
+    const AmapTiles = L.TileLayer.extend({
+      getTileUrl(coords) {
+        const z = this._getZoomForUrl();
+        const tpl = z >= 19 ? AMAP_DEEP_URL : AMAP_URL;
+        const s = ((coords.x + coords.y) % 4) + 1;
+        return tpl
+          .replace('{s}', String(s))
+          .replace('{x}', String(coords.x))
+          .replace('{y}', String(coords.y))
+          .replace('{z}', String(z));
+      },
+    });
+    return new AmapTiles(AMAP_URL, options);
+  }
 
   function create(el, opts) {
     const o = opts || {};
@@ -16,9 +34,10 @@
       zoomSnap: 0.1,
     });
 
-    const gaode = L.tileLayer(AMAP_URL, {
+    const gaode = createAmapLayer({
       subdomains: ['1', '2', '3', '4'],
       maxZoom: 19,
+      detectRetina: true,
       attribution: '© 高德地图',
     }).addTo(map);
 

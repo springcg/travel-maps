@@ -308,6 +308,40 @@
     map = created ? created.map : null;
   }
 
+  async function exportCurrent(btn) {
+    if (!window.TravelExport) {
+      alert('导出模块未加载，请刷新页面重试。');
+      return;
+    }
+    const cols = visibleCollections();
+    const ids = visibleIds();
+    if (!ids.length) {
+      alert('当前没有可导出的地点。');
+      return;
+    }
+    const places = ids.map(resolvePlace).filter(Boolean);
+    const city = (places.find((place) => place.city) || {}).city || '';
+    const title = state.active
+      ? (cols.length === 1 ? cols[0].name : `我的收藏 · ${cols.length} 个收藏夹`)
+      : '我的收藏';
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '导出中…';
+    try {
+      const data = window.TravelExport.fromCollections(cols, resolvePlace, {
+        title,
+        city,
+        id: `favorites-${Date.now()}`,
+      });
+      await window.TravelExport.download({ data, id: data.id, title: data.title });
+    } catch (err) {
+      alert('导出失败：' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
   async function boot() {
     setupMap();
     sheet?.applyLayout();
@@ -333,6 +367,8 @@
     });
 
     if (LIB.bindIO) LIB.bindIO('#libExport', '#libImport');
+    const exportBtn = $('#exportHtml');
+    if (exportBtn) exportBtn.addEventListener('click', () => exportCurrent(exportBtn));
     window.addEventListener('storage', (ev) => {
       if (ev.key && ev.key.startsWith('travel-library')) renderAll({ fit: false });
     });

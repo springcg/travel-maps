@@ -1,8 +1,27 @@
 {
   "site_title": "攻略地图库",
   "repo_url": "https://github.com/springcg/travel-maps",
+  "site_url": "https://springcg.github.io/travel-maps/",
   "updated": "2026-12-04",
   "maps": [
+    {
+      "id": "transcript-20261204-165420",
+      "city": "郑州",
+      "title": "transcript-20261204-165420",
+      "date": "2026-12-04",
+      "count": 6,
+      "located": 6,
+      "groups": 3,
+      "group_mode": "category",
+      "pending": 0,
+      "categories": [
+        "景点",
+        "购物",
+        "玩乐"
+      ],
+      "file": "maps/transcript-20261204-165420.json",
+      "private": false
+    },
     {
       "id": "gz-2026-12-02",
       "city": "广州",

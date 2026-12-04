@@ -238,6 +238,40 @@
     map = created ? created.map : null;
   }
 
+  async function exportCurrent(btn) {
+    if (!window.TravelExport) {
+      alert('导出模块未加载，请刷新页面重试。');
+      return;
+    }
+    if (!state.visible.length) {
+      alert('当前没有可导出的地点。');
+      return;
+    }
+    const parts = ['所有地点'];
+    if (state.source !== 'all') {
+      const meta = state.indexMaps.find((item) => item.id === state.source);
+      if (meta) parts.push(meta.title || meta.city || meta.id);
+    }
+    if (state.cats.size) parts.push([...state.cats].join('、'));
+    if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
+    const title = parts.join(' · ');
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '导出中…';
+    try {
+      const data = window.TravelExport.fromPlaces(state.visible, {
+        title,
+        id: `places-${Date.now()}`,
+      });
+      await window.TravelExport.download({ data, id: data.id, title: data.title });
+    } catch (err) {
+      alert('导出失败：' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
   async function boot() {
     setupMap();
     try {
@@ -250,6 +284,8 @@
     renderSourceSelect();
     renderCategories();
     render({ fit: true });
+    const exportBtn = $('#exportHtml');
+    if (exportBtn) exportBtn.addEventListener('click', () => exportCurrent(exportBtn));
     $('#allSearch').addEventListener('input', (ev) => {
       const value = ev.target.value;
       window.clearTimeout(searchTimer);

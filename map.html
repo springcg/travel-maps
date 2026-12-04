@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>攻略地图</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=20">
+<link rel="stylesheet" href="assets/style.css?v=21">
 </head>
 <body>
 <div class="app" id="app">
@@ -15,18 +15,21 @@
       <span class="sheet-mini" id="sheetMini"></span>
     </div>
     <header class="side-head">
-      <a class="backlink" href="./">← 地图库</a>
+      <div class="side-top">
+        <a class="backlink" href="maps.html">← 地图库</a>
+        <div class="side-actions">
+          <a class="side-action" href="collections.html">我的收藏</a>
+          <button id="exportHtml" class="side-action" type="button">导出 HTML</button>
+        </div>
+      </div>
       <div class="eyebrow">攻略地图</div>
       <h1 id="title">攻略地图</h1>
       <div class="meta"><span id="city"></span><span id="source"></span></div>
       <div class="stats" id="stats"></div>
-      <div class="legend" id="legend"></div>
-      <input id="search" class="search" type="search" placeholder="筛选地点…" autocomplete="off">
-      <div class="tool-row">
-        <button id="selectBtn" class="tool-btn" type="button">选择地点</button>
-        <a class="tool-btn" href="collections.html">我的收藏</a>
-        <button id="libExport" class="tool-btn" type="button">导出</button>
-        <label class="tool-btn">导入<input class="visually-hidden" id="libImport" type="file" accept="application/json,.json"></label>
+      <div class="legend" id="legend" role="group" aria-label="按类别筛选"></div>
+      <div class="search-row">
+        <input id="search" class="search" type="search" placeholder="筛选地点…" autocomplete="off">
+        <button id="selectBtn" class="tool-btn" type="button" title="选择地点批量加入收藏夹">选择</button>
       </div>
     </header>
     <div id="groups"></div>
@@ -41,7 +44,7 @@
   </aside>
   <div class="map-wrap">
     <div class="map-topbar">
-      <a class="map-back" href="./">← 地图库</a>
+      <a class="map-back" href="maps.html">← 地图库</a>
       <span class="map-city" id="topCity"></span>
     </div>
     <div id="map"></div>
@@ -69,10 +72,11 @@
 <script src="assets/categories.js?v=2"></script>
 <script src="assets/place-data.js?v=1"></script>
 <script src="assets/collections-ui.js?v=1"></script>
+<script src="assets/export-html.js?v=3"></script>
 <script src="assets/sheet.js?v=1"></script>
 <script src="assets/map-gestures.js?v=1"></script>
 <script src="assets/geolocate.js?v=2"></script>
-<script src="assets/map-base.js?v=1"></script>
-<script src="assets/map.js?v=12"></script>
+<script src="assets/map-base.js?v=2"></script>
+<script src="assets/map.js?v=16"></script>
 </body>
 </html>

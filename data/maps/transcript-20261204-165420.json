@@ -1,0 +1,184 @@
+{
+  "city": "郑州",
+  "title": "transcript-20261204-165420",
+  "source": "本地文字稿 transcript-20261204-165420.txt",
+  "generated": "2026-12-04",
+  "cat_slug": {
+    "景点": "sight",
+    "美食": "food",
+    "住宿": "stay",
+    "购物": "shop",
+    "玩乐": "play",
+    "交通": "transit",
+    "其他": "other"
+  },
+  "category_icons": {
+    "景点": "maki:attraction",
+    "购物": "maki:shop",
+    "玩乐": "maki:amusement-park"
+  },
+  "group_mode": "category",
+  "stats": {
+    "total": 6,
+    "located": 6,
+    "groups": 3,
+    "pending": 0,
+    "categories": {
+      "景点": 4,
+      "购物": 1,
+      "玩乐": 1
+    }
+  },
+  "groups": [
+    {
+      "title": "景点",
+      "category": "景点",
+      "entries": [
+        {
+          "display_name": "大玉米楼",
+          "original_name": "玉米楼",
+          "category": "景点",
+          "address": "如意湖街道商务内环路中央公园2号绿地中心千玺广场",
+          "adname": "金水区",
+          "lng": 113.727332,
+          "lat": 34.77106,
+          "link": "https://www.amap.com/place/B0L2UUF8VP",
+          "note": "楼高280米，曾为中原第一楼；拍照打卡可导航到如意湖南岸更好看。地铁一号线会展中心站出口出即可看到。",
+          "name": "大玉米楼",
+          "poi_id": "B0L2UUF8VP",
+          "cat": "sight",
+          "subtype": "餐饮相关",
+          "typecode": "050000",
+          "type_category": "美食",
+          "cat_source": "conflict",
+          "icon": "maki:attraction",
+          "num": 1,
+          "id": "s1"
+        },
+        {
+          "display_name": "河南博物院",
+          "original_name": "河南博物院",
+          "category": "景点",
+          "address": "农业路8号",
+          "adname": "金水区",
+          "lng": 113.672097,
+          "lat": 34.788263,
+          "link": "https://www.amap.com/place/B01730HZRE",
+          "note": "国家一级博物馆，馆藏24.9万余件文物，镇馆之宝有贾湖骨笛、杜岭二号方鼎、玉柄铁剑、莲鹤方壶、武则天金简等；需至少提前两天预约，建议非节假日去人少。地铁农业大学站换乘可达。",
+          "name": "河南博物院",
+          "poi_id": "B01730HZRE",
+          "cat": "sight",
+          "subtype": "博物馆",
+          "typecode": "140100",
+          "type_category": "景点",
+          "cat_source": "agree",
+          "icon": "maki:museum",
+          "num": 2,
+          "id": "s2"
+        },
+        {
+          "display_name": "紫荆山公园",
+          "original_name": "紫荆山公园",
+          "category": "景点",
+          "address": "金水路108号(紫荆山地铁站B口步行270米)",
+          "adname": "金水区",
+          "lng": 113.687708,
+          "lat": 34.76189,
+          "link": "https://www.amap.com/place/B01730IQMH",
+          "note": "融入3600年前商朝历史文化遗址的公园，名字源于春秋郑相子产传说，象征惠爱于民；可悠闲逛，最大乐趣是和鸽子同框拍照。地铁一号线紫荆山站A口出即到。",
+          "name": "紫荆山公园",
+          "poi_id": "B01730IQMH",
+          "cat": "sight",
+          "subtype": "公园",
+          "typecode": "110101",
+          "type_category": "景点",
+          "cat_source": "agree",
+          "icon": "maki:park",
+          "num": 3,
+          "id": "s3"
+        },
+        {
+          "display_name": "金融岛投资控股集团",
+          "original_name": "金融岛",
+          "category": "景点",
+          "address": "北三环众意路郑州龙湖金融岛",
+          "adname": "金水区",
+          "lng": 113.737025,
+          "lat": 34.810525,
+          "link": "https://www.amap.com/place/B0K3F66CV4",
+          "note": "被誉为河南版陆家嘴，可散步吹湖风、感受郑州夜景，灯光夜景下非常适合打卡拍照。",
+          "name": "金融岛投资控股集团",
+          "poi_id": "B0K3F66CV4",
+          "cat": "sight",
+          "subtype": "",
+          "typecode": "160000",
+          "type_category": "其他",
+          "cat_source": "llm",
+          "icon": "maki:attraction",
+          "num": 4,
+          "id": "s4"
+        }
+      ]
+    },
+    {
+      "title": "购物",
+      "category": "购物",
+      "entries": [
+        {
+          "display_name": "德化街",
+          "original_name": "德化街",
+          "category": "购物",
+          "address": "二七区",
+          "adname": "二七区",
+          "lng": 113.667081,
+          "lat": 34.752142,
+          "link": "https://www.amap.com/place/B0FFGQB46E",
+          "note": "百年老街，郑州城市会客厅，可逛吃买，地下也全是商业街；中午可吃河南面食之王羊肉烩面。地铁二七广场站B口出。",
+          "name": "德化街",
+          "poi_id": "B0FFGQB46E",
+          "cat": "shop",
+          "subtype": "",
+          "typecode": "190301",
+          "type_category": "其他",
+          "cat_source": "llm",
+          "icon": "maki:shop",
+          "num": 5,
+          "id": "s5"
+        }
+      ]
+    },
+    {
+      "title": "玩乐",
+      "category": "玩乐",
+      "entries": [
+        {
+          "display_name": "郑州记忆·油化厂创意园名创优品",
+          "original_name": "郑州记忆",
+          "category": "玩乐",
+          "address": "名创优品(沙口路地铁站C口步行150米)",
+          "adname": "金水区",
+          "lng": 113.640265,
+          "lat": 34.771715,
+          "link": "https://www.amap.com/place/B0KKHCX4GR",
+          "note": "前身是1952年老油脂化学厂改造，集咖啡、美食、文创为一体，可开心逛玩；人多时较拥挤。",
+          "name": "郑州记忆·油化厂创意园名创优品",
+          "poi_id": "B0KKHCX4GR",
+          "cat": "play",
+          "subtype": "购物相关场所",
+          "typecode": "060000",
+          "type_category": "购物",
+          "cat_source": "conflict",
+          "icon": "maki:amusement-park",
+          "num": 6,
+          "id": "s6"
+        }
+      ]
+    }
+  ],
+  "pending": [],
+  "id": "transcript-20261204-165420",
+  "center": [
+    34.775933,
+    113.688585
+  ]
+}

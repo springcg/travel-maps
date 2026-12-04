@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="从视频或文字做出一份攻略地点 JSON：转写、整理地点、申请高德 Key、生成地图。">
+<title>怎么做 · 游玩攻略地图</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css?v=4">
+</head>
+<body class="site-body">
+<header class="site-topbar site-shell">
+  <a class="site-brand" href="index.html">
+    <span class="site-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg></span>
+    <span>游玩攻略地图</span>
+  </a>
+  <nav class="site-links" aria-label="站点导航">
+    <a href="index.html">首页</a>
+    <a href="maps.html">地图库</a>
+    <a href="tutorial.html" class="active" aria-current="page">怎么做</a>
+    <a href="share.html">分享</a>
+  </nav>
+</header>
+
+<main class="site-main site-shell">
+  <section class="guide-hero">
+    <p class="site-kicker">教程</p>
+    <h1 class="hero-title">先拿到文字，<span class="nw">再整理地点。</span></h1>
+    <p class="hero-lede">你不需要会写代码。最短的路是：把视频转成一段文字，把地点名和分类填进一份很小的 JSON，再交给高德定位。下面按你手里的工具分三条路。</p>
+    <p class="hero-note">预计耗时 10–20 分钟；熟练后约 5 分钟。不需要写代码，只需要一个高德 Key。</p>
+  </section>
+
+  <nav class="path-grid" aria-label="选择你的情况">
+    <a class="path-card" href="#phone">
+      <b>只有手机</b>
+      <span>抖音保存视频 → 剪映识别字幕 → 改 JSON。适合刷到攻略想马上收藏的人。</span>
+      <em>不需要电脑</em>
+    </a>
+    <a class="path-card" href="#desktop">
+      <b>有电脑，不想碰命令行</b>
+      <span>通义听悟、飞书妙记、MacWhisper 或 Handy 转文字，再改 JSON。</span>
+      <em>浏览器 + 一个转写工具</em>
+    </a>
+    <a class="path-card" href="#code">
+      <b>会写代码 / 想批量</b>
+      <span>用本地流水线一条命令跑完转写后的提取、高德定位和查看器数据。</span>
+      <em>Python + 高德 Key</em>
+    </a>
+  </nav>
+
+  <section class="guide-section" id="phone">
+    <h2>路线 A：只有手机</h2>
+    <p class="guide-intro">全程在手机上完成。剪映可以直接吃抖音视频；识别出来的文字需要你自己顺一遍错别字。</p>
+
+    <details class="guide-step" open>
+      <summary><span class="gs-no">1</span>把视频保存到相册</summary>
+      <div class="guide-body">
+        <p>在抖音里点「分享」→「保存本地」。如果按钮是灰色的，说明作者关闭了下载：可以录屏，或者换一条攻略。</p>
+        <div class="tip warn"><b>不要用去水印工具。</b> 只处理自己保存或录屏的内容，做个人收藏，不搬运、不商用。</div>
+      </div>
+    </details>
+
+    <details class="guide-step">
+      <summary><span class="gs-no">2</span>用剪映把视频转成文字</summary>
+      <div class="guide-body">
+        <p>打开剪映 →「开始创作」→ 导入视频 → 底部「文本」→「智能字幕」→「开始识别」。识别完成后，把字幕文字复制出来，或者导出字幕文件。</p>
+        <p>只要正文，不需要时间轴、说话人或 SRT。识别结果里的同音字要顺一遍，尤其是地名和店名。</p>
+        <div class="tip">剪映的免费额度和会员规则会变；如果当天额度用完，可以换通义听悟，或第二天再试。</div>
+      </div>
+    </details>
+
+    <details class="guide-step">
+      <summary><span class="gs-no">3</span>把地点填进 JSON 模板</summary>
+      <div class="guide-body">
+        <p>不需要手写最终地图数据，只需要这份十几行的输入 JSON。把文字稿里的地点名、分类和一句备注填进去；没有把握的地点先不写。</p>
+        <p><a href="#json">跳到 JSON 模板</a>，点「复制」后粘到备忘录或任意文本编辑器里改。</p>
+        <div class="tip">不想手改，可以把文字稿和模板一起粘给常用的 AI 助手，让它按模板整理；生成后一定自己核对一遍，模型可能补错门牌号或营业时间。</div>
+      </div>
+    </details>
+
+    <details class="guide-step">
+      <summary><span class="gs-no">4</span>交给会跑流水线的人，或自己生成</summary>
+      <div class="guide-body">
+        <p>把这份 JSON 发给会跑流水线的人，或者在<a href="share.html#submit">分享页</a>看怎么提交到地图库。对方会用高德查到坐标，生成地图页——这一步目前没有网页按钮。</p>
+        <p>如果你想自己生成，需要电脑、Python 和高德 Key；看下面的<a href="#code">路线 C</a>。</p>
+        <div class="tip">在线表单还在计划中；目前这份 JSON 就是最小、最稳的交接格式。</div>
+      </div>
+    </details>
+  </section>
+
+  <section class="guide-section" id="desktop">
+    <h2>路线 B：有电脑，不想碰命令行</h2>
+    <p class="guide-intro">转写工具选一个顺手的。公开攻略视频用云端工具问题不大；有私人对话或家庭画面的素材，优先用本地工具。</p>
+
+    <details class="guide-step" open>
+      <summary><span class="gs-no">1</span>把视频或音频转成文字</summary>
+      <div class="guide-body">
+        <ul>
+          <li><strong>通义听悟</strong>：网页上传视频，导出文字稿。有免费额度，长视频可能要排队。</li>
+          <li><strong>飞书妙记</strong>：上传视频转写，适合已经在用飞书的人。</li>
+          <li><strong>MacWhisper / Buzz</strong>：本地转写，不上传音频；首次要下载模型。</li>
+          <li><strong>Handy</strong>：本项目本地使用的工具，配合 Qwen3-ASR 模型，音频不出电脑。</li>
+        </ul>
+        <p>工具链接放在页面底部。云端转写意味着音频会上传到那家公司；介意就选本地工具。</p>
+      </div>
+    </details>
+
+    <details class="guide-step">
+      <summary><span class="gs-no">2</span>整理地点并核对</summary>
+      <div class="guide-body">
+        <p>和路线 A 一样，把地点填进 <a href="#json">JSON 模板</a>。先列地点名和分类，备注可以后补。</p>
+        <p>同音字是最大的坑：「文记」可能被识别成「文具」。拿不准的地点名，用高德或地图 App 搜一下再写；更多情况见下面的<a href="#names">地点名识别错了怎么办</a>。</p>
+      </div>
+    </details>
+
+    <details class="guide-step">
+      <summary><span class="gs-no">3</span>生成地图</summary>
+      <div class="guide-body">
+        <p>目前没有在线表单，页面上也不会出现「一键生成」按钮。把 JSON 交出去或自己跑，二选一：</p>
+        <ul>
+          <li>交给会跑流水线的人，或在<a href="share.html#submit">分享页</a>看提交方式；对方定位后会给你地图链接。</li>
+          <li>按下面的<a href="#code">路线 C</a>，在本机运行 <code>scripts/run_pipeline.py --input &lt;你的.json&gt;</code>。</li>
+        </ul>
+        <div class="tip">在线表单还在计划中；在此之前，input JSON 就是唯一的交接格式。</div>
+      </div>
+    </details>
+  </section>
+
+  <section class="guide-section" id="code">
+    <h2>路线 C：会写代码 / 想批量</h2>
+    <p class="guide-intro">这条路线使用作者本地的 Python 流水线：高德搜索、生成清单、写入查看器地图数据。它不在公开查看器仓库里；如果你拿到的是完整项目，可以直接跑。</p>
+
+    <details class="guide-step" open>
+      <summary><span class="gs-no">1</span>准备环境</summary>
+      <div class="guide-body">
+        <ul>
+          <li>Python 3.11+，不需要第三方 Python 包。</li>
+          <li>高德开放平台的「Web 服务」Key，填到项目根目录的 <code>config.json</code>。</li>
+          <li>可选：DeepSeek Key，用模型从文字稿清洗地点名和备注。</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="guide-step">
+      <summary><span class="gs-no">2</span>从文字稿或 JSON 开始跑</summary>
+      <div class="guide-body">
+        <div class="code-wrap">
+          <button class="copy-btn" type="button" data-copy="#cmd-pipeline">复制</button>
+          <pre id="cmd-pipeline"># 从文字稿开始：高德定位 + 清单 + 查看器数据
+python3 scripts/run_pipeline.py --transcript output/广州-2026-12-02-transcript.txt --city 广州
+
+# 已经有地点名单或 input JSON
+python3 scripts/run_pipeline.py --input output/广州-2026-12-02-input.json</pre>
+        </div>
+        <p>结果写入 <code>viewer/data/maps/&lt;id&gt;.json</code> 和 <code>viewer/data/index.json</code>；在查看器里打开 <code>map.html?id=&lt;id&gt;</code> 就能看，点「导出 HTML」可以打包分享。</p>
+      </div>
+    </details>
+
+    <details class="guide-step">
+      <summary><span class="gs-no">3</span>没有视频章节时</summary>
+      <div class="guide-body">
+        <p>有抖音章节时优先用章节里的店名；没有章节会从口播里的「第 X 家」猜一版，可能有同音字。核对 <code>-input.json</code> 后重跑即可；手工改过的名单、别名、备注和 <code>chosen</code> 会保留。</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="guide-section" id="key">
+    <h2>高德 Key：整条链路唯一的硬门槛</h2>
+    <p class="guide-intro">没有坐标就没有地图。高德开放平台实名认证后有免费额度；申请本身不复杂，容易错的是 Key 的类型和配额。</p>
+
+    <details class="guide-step" open>
+      <summary><span class="gs-no">1</span>申请步骤</summary>
+      <div class="guide-body">
+        <ol>
+          <li>打开 <a href="https://lbs.amap.com/" target="_blank" rel="noopener">高德开放平台</a>，注册并完成个人实名认证。</li>
+          <li>进入控制台 →「应用管理」→「我的应用」→「创建新应用」。</li>
+          <li>添加 Key，按用途选择类型：
+            <ul>
+              <li><strong>Web 服务</strong>：给 Python 流水线、服务器调用。</li>
+              <li><strong>Web 端（JS API）</strong>：给浏览器里的地图和搜索用，需要安全密钥和域名白名单。</li>
+            </ul>
+          </li>
+          <li>复制 Key，填到 <code>config.json</code> 或对应的网页设置里；不要把 Key 提交到公开仓库。</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="guide-step">
+      <summary><span class="gs-no">2</span>配额和费用</summary>
+      <div class="guide-body">
+        <table class="key-table">
+          <thead><tr><th>项目</th><th>大致情况（以高德官网为准）</th></tr></thead>
+          <tbody>
+            <tr><td>基础搜索</td><td>个人认证后约 5,000 次/月；一张 22 个地点的地图大约消耗 22–44 次搜索。</td></tr>
+            <tr><td>超出</td><td>基础搜索约 30 元/万次，无阶梯折扣。</td></tr>
+            <tr><td>有效期</td><td>免费额度通常按认证日起 1 年计算，到期前确认最新政策。</td></tr>
+            <tr><td>安全</td><td>Key 泄露会被刷；设置配额告警和域名白名单。</td></tr>
+          </tbody>
+        </table>
+        <div class="tip">只整理 JSON、把结果交给会跑流水线的人，可以先不申请 Key。</div>
+      </div>
+    </details>
+  </section>
+
+  <section class="guide-section" id="json">
+    <h2>输入 JSON 模板</h2>
+    <p class="guide-intro">这份文件只描述攻略和地点，不包含坐标。高德定位和最终地图由工具生成，不要手写最终的查看器 JSON。</p>
+
+    <div class="code-wrap">
+      <button class="copy-btn" type="button" data-copy="#input-json">复制</button>
+      <pre id="input-json">{
+  "city": "广州",
+  "title": "广州 4 天 3 夜 22 家老店",
+  "source": "抖音视频 https://v.douyin.com/xxxx/",
+  "spots": [
+    {
+      "name": "文记肠粉",
+      "category": "美食",
+      "note": "招牌肠粉，早上排队",
+      "quote": "第 1 家文记"
+    },
+    {
+      "name": "广州塔",
+      "category": "景点",
+      "note": "",
+      "quote": ""
+    }
+  ]
+}</pre>
+    </div>
+
+    <table class="key-table">
+      <thead><tr><th>字段</th><th>怎么填</th></tr></thead>
+      <tbody>
+        <tr><td><code>city</code></td><td>城市名。不知道可以留空，让高德结果反推。</td></tr>
+        <tr><td><code>title</code></td><td>攻略标题，会显示在地图页顶部。</td></tr>
+        <tr><td><code>source</code></td><td>来源链接或一句说明，方便以后回看。</td></tr>
+        <tr><td><code>spots[].name</code></td><td>正式名称。口语或别称可以另写 <code>aliases</code>。</td></tr>
+        <tr><td><code>spots[].category</code></td><td>景点 / 美食 / 住宿 / 购物 / 玩乐 / 交通 / 其他。</td></tr>
+        <tr><td><code>spots[].note</code></td><td>攻略里的提醒：招牌菜、价格、排队、怎么走。可留空。</td></tr>
+        <tr><td><code>spots[].quote</code></td><td>原文里的一句话，帮助以后核对，可留空。</td></tr>
+      </tbody>
+    </table>
+
+    <p><a href="examples/input.example.json" download>下载一份示例 JSON</a>。只写攻略里明确提到的地点，不要脑补。</p>
+  </section>
+
+  <section class="guide-section" id="names">
+    <h2>地点名识别错了怎么办</h2>
+    <p class="guide-intro">转写和口播都可能把店名写错。高德按字面和城市匹配，错一个字就可能搜到另一家店，甚至另一个城市。</p>
+
+    <table class="key-table">
+      <thead><tr><th>情况</th><th>怎么处理</th></tr></thead>
+      <tbody>
+        <tr><td>同音字（文记 → 文具）</td><td>对照视频里的招牌和字幕；拿不准就在高德或地图 App 里搜一下，用搜到的正式名称。</td></tr>
+        <tr><td>同名地点（人民公园、老街）</td><td>先填 <code>city</code>；仍有多条候选时，在 <code>name</code> 里补区域或分店名，如「人民公园（越秀）」。</td></tr>
+        <tr><td>口语、简称、旧名</td><td>正式名称写进 <code>name</code>，口语和旧名放进 <code>aliases</code>，工具搜索时会按别名再试一次。</td></tr>
+        <tr><td>城市不确定</td><td>先从攻略正文确认城市；跨城攻略拆成两份 JSON，每份只放一个城市。</td></tr>
+      </tbody>
+    </table>
+
+    <div class="tip"><b>宁可少写，不要猜。</b> 没有把握的地点先不放进 JSON；生成地图后再对照原文补，比让工具定位到错的地方更容易发现。</div>
+  </section>
+
+  <section class="guide-section" id="faq">
+    <h2>常见错误</h2>
+    <div class="faq">
+      <details open>
+        <summary>高德报 <code>INVALID_USER_KEY</code></summary>
+        <p>Key 不对、类型选错，或者复制时带了空格/引号。检查控制台里 Key 的类型和应用绑定；环境变量里的值不要加引号。</p>
+      </details>
+      <details>
+        <summary>高德报 <code>USERKEY_PLAT_NOMATCH</code></summary>
+        <p>用「Web 端（JS API）」的 Key 去跑命令行，或反过来。命令行/服务器用 Web 服务 Key；浏览器地图用 JS API Key。</p>
+      </details>
+      <details>
+        <summary>搜索报配额超限</summary>
+        <p>看控制台的配额和报警设置。免费额度按账号共享；批量重跑时先确认缓存，避免重复消耗。</p>
+      </details>
+      <details>
+        <summary>地点名搜不到 / 定位到别处</summary>
+        <p>多半是同音字或同名地点。先在地图 App 里搜一下，把正式名称、城市或 <code>aliases</code> 补上；有多个候选时选地址对得上的那个。</p>
+      </details>
+      <details>
+        <summary>抖音「保存本地」是灰色的</summary>
+        <p>作者关闭了下载。可以录屏，或换一条攻略；不要用来路不明的去水印工具。</p>
+      </details>
+      <details>
+        <summary>微信里打开导出的 HTML 不方便</summary>
+        <p>优先发地图链接或截图；浏览器打开 HTML 的体验更好。单文件需要联网加载地图瓦片和 Leaflet。</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="site-shell">
+    <p>转写工具：
+      <a href="https://www.capcut.cn/" target="_blank" rel="noopener">剪映</a> ·
+      <a href="https://tingwu.aliyun.com/" target="_blank" rel="noopener">通义听悟</a> ·
+      <a href="https://www.feishu.cn/product/minutes" target="_blank" rel="noopener">飞书妙记</a> ·
+      <a href="https://github.com/cjpais/Handy" target="_blank" rel="noopener">Handy</a> ·
+      <a href="https://github.com/chidiwilliams/buzz" target="_blank" rel="noopener">Buzz</a>
+    </p>
+    <p>高德配额、价格和工具额度会变，以官网为准。地图数据可能有同音字或地址误差，出发前请再核对。</p>
+    <p><a href="index.html">首页</a> · <a href="maps.html">地图库</a> · <a href="share.html">分享</a></p>
+  </div>
+</footer>
+
+<script src="assets/site.js?v=2" defer></script>
+</body>
+</html>

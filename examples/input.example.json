@@ -1,0 +1,19 @@
+{
+  "city": "广州",
+  "title": "广州 4 天 3 夜 22 家老店",
+  "source": "抖音视频 https://v.douyin.com/xxxx/",
+  "spots": [
+    {
+      "name": "文记肠粉",
+      "category": "美食",
+      "note": "招牌肠粉，早上排队",
+      "quote": "第 1 家文记"
+    },
+    {
+      "name": "广州塔",
+      "category": "景点",
+      "note": "",
+      "quote": ""
+    }
+  ]
+}
