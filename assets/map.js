@@ -24,6 +24,96 @@ let userCircle = null;
 const markers = {};
 const allEntries = [];
 
+const MOBILE_Q = window.matchMedia('(max-width: 840px)');
+const isMobileLayout = () => MOBILE_Q.matches;
+const sidebarEl = document.getElementById('sidebar');
+const sheetBar = document.getElementById('sheetBar');
+let sheetState = 'half';
+let sheetDrag = null;
+let detailEntry = null;
+
+function viewportHeight() {
+  return (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+}
+
+function sheetHeights() {
+  const h = viewportHeight();
+  return { peek: 52, half: Math.round(h * 0.48), full: Math.round(h * 0.88) };
+}
+
+function applySheetHeight(height, state) {
+  sidebarEl.style.height = height + 'px';
+  document.documentElement.style.setProperty('--sheet-h', height + 'px');
+  if (state) {
+    sheetState = state;
+    sidebarEl.classList.toggle('sheet-peek', state === 'peek');
+  }
+}
+
+function setSheet(state) {
+  if (!isMobileLayout()) return;
+  const heights = sheetHeights();
+  applySheetHeight(heights[state] ?? heights.half, state);
+}
+
+function setupSheet() {
+  if (!sheetBar) return;
+  sheetBar.addEventListener('pointerdown', (ev) => {
+    if (!isMobileLayout()) return;
+    sheetDrag = {
+      startY: ev.clientY,
+      startH: sidebarEl.getBoundingClientRect().height,
+      moved: false,
+    };
+    sidebarEl.classList.add('dragging');
+    try { sheetBar.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  sheetBar.addEventListener('pointermove', (ev) => {
+    if (!sheetDrag) return;
+    const dy = ev.clientY - sheetDrag.startY;
+    if (Math.abs(dy) > 4) sheetDrag.moved = true;
+    const { peek, full } = sheetHeights();
+    const height = Math.min(full, Math.max(peek, sheetDrag.startH - dy));
+    applySheetHeight(height);
+  });
+  const finish = () => {
+    if (!sheetDrag) return;
+    sidebarEl.classList.remove('dragging');
+    const { peek, half, full } = sheetHeights();
+    const height = sidebarEl.getBoundingClientRect().height;
+    const moved = sheetDrag.moved;
+    sheetDrag = null;
+    if (!moved) {
+      setSheet(sheetState === 'full' ? 'half' : 'full');
+      return;
+    }
+    const target = height < (peek + half) / 2 ? 'peek'
+      : height < (half + full) / 2 ? 'half' : 'full';
+    setSheet(target);
+  };
+  sheetBar.addEventListener('pointerup', finish);
+  sheetBar.addEventListener('pointercancel', finish);
+  sheetBar.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      setSheet(sheetState === 'full' ? 'half' : 'full');
+    }
+  });
+}
+
+function applyLayout() {
+  if (!sidebarEl) return;
+  if (isMobileLayout()) {
+    setSheet(sheetState);
+  } else {
+    sidebarEl.style.height = '';
+    sidebarEl.classList.remove('sheet-peek', 'detail-mode', 'dragging');
+    document.documentElement.style.setProperty('--sheet-h', '0px');
+    closeDetail(true);
+  }
+  if (map) setTimeout(() => map.invalidateSize(), 80);
+}
+
 function collectedKey(e) { return e.poi_id || e.name; }
 function isCollected(e) { return !!collected[collectedKey(e)]; }
 
@@ -52,6 +142,7 @@ function toggleCollected(e, btn) {
   btn.classList.toggle('done', done);
   btn.title = done ? '本地已收藏，点击取消' : '本地标记已收藏（不会同步高德账号）';
   updateCollectedStat();
+  refreshMarks(e);
 }
 
 function banner(text) {
@@ -80,6 +171,11 @@ function renderHeader() {
     const slug = (DATA.cat_slug && DATA.cat_slug[c]) || 'other';
     return `<span><i style="background:var(--${slug})"></i>${esc(c)}</span>`;
   }).join('');
+
+  const topCity = document.getElementById('topCity');
+  if (topCity) topCity.textContent = DATA.city ? `${DATA.city} · 攻略地图` : '攻略地图';
+  const mini = document.getElementById('sheetMini');
+  if (mini) mini.textContent = `${allEntries.length} 个地点`;
 }
 
 function renderGroups() {
@@ -192,6 +288,11 @@ function initMap() {
     const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
     marker.bindPopup(popupHtml(e), { maxWidth: 320 });
     marker.on('click', () => {
+      if (isMobileLayout()) {
+        marker.closePopup();
+        openDetail(e);
+        return;
+      }
       const btn = document.querySelector(`.spot[data-id="${e.id}"]`);
       if (btn) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
@@ -200,7 +301,10 @@ function initMap() {
 
   if (allEntries.length) {
     const bounds = L.latLngBounds(allEntries.map((e) => [e.lat, e.lng]));
-    map.fitBounds(bounds.pad(0.16));
+    const fitOptions = isMobileLayout()
+      ? { paddingBottomRight: [0, sheetHeights().half] }
+      : {};
+    map.fitBounds(bounds.pad(0.16), fitOptions);
   } else {
     banner('暂无可定位地点，左侧保留来源和未定位项。');
   }
@@ -209,12 +313,96 @@ function initMap() {
 function focusSpot(id) {
   const e = allEntries.find((x) => x.id === id);
   if (!e) return;
+  if (isMobileLayout()) {
+    openDetail(e);
+    return;
+  }
   if (map && markers[id]) {
-    map.flyTo([e.lat, e.lng], 16, { duration: 0.55 });
+    map.panTo([e.lat, e.lng], { animate: true, duration: 0.45 });
     markers[id].openPopup();
   } else {
     banner('地图未加载，无法定位。');
   }
+}
+
+function refreshMarks(e) {
+  document.querySelectorAll(`.spot[data-id="${e.id}"]`).forEach((btn) => {
+    const mark = btn.closest('.spot-row')?.querySelector('.mark');
+    if (!mark) return;
+    const done = isCollected(e);
+    mark.textContent = done ? '✓' : '☆';
+    mark.classList.toggle('done', done);
+    mark.title = done ? '本地已收藏，点击取消' : '本地标记已收藏（不会同步高德账号）';
+  });
+}
+
+function detailHtml(e) {
+  const original = e.original_name && e.original_name !== e.name
+    ? `<div class="muted">攻略里叫「${esc(e.original_name)}」</div>` : '';
+  const note = e.note ? `<div class="note">${esc(e.note)}</div>` : '';
+  const link = (e.poi_id || e.link)
+    ? `<a class="detail-link" href="${esc(amapUrl(e))}" target="_blank" rel="noopener">在高德打开 →</a>`
+    : '';
+  const done = isCollected(e);
+  return `<button class="detail-back" type="button">← 返回列表</button>
+    <div class="detail-top">
+      <span class="pin pin-${e.cat}">${e.num}</span>
+      <div><h3>${esc(e.name)}</h3>${original}</div>
+    </div>
+    <div class="tag">${esc(e.category)}</div>
+    <div class="addr">${esc(e.address || e.adname || '')}</div>
+    ${note}
+    <div class="detail-actions">
+      ${link}
+      <button class="detail-collect${done ? ' done' : ''}" type="button">${done ? '✓ 已收藏' : '☆ 标记收藏'}</button>
+    </div>
+    <div class="detail-hint">在高德详情页点星标可同步到高德账号；这里的收藏只记在本机。</div>`;
+}
+
+function focusOn(e) {
+  if (!map) return;
+  const zoom = map.getZoom();
+  const point = map.project(L.latLng(e.lat, e.lng), zoom);
+  if (!isMobileLayout()) {
+    map.panTo([e.lat, e.lng], { animate: true, duration: 0.45 });
+    if (markers[e.id]) markers[e.id].openPopup();
+    return;
+  }
+  if (markers[e.id]) markers[e.id].closePopup();
+  const offset = Math.round(viewportHeight() * 0.22);
+  const center = map.unproject(point.add([0, offset]), zoom);
+  map.panTo(center, { animate: true, duration: 0.45 });
+}
+
+function openDetail(e) {
+  const panel = document.getElementById('detail');
+  if (!panel) return;
+  detailEntry = e;
+  panel.innerHTML = detailHtml(e);
+  panel.hidden = false;
+  sidebarEl.classList.add('detail-mode');
+  setSheet('half');
+  panel.querySelector('.detail-back')?.addEventListener('click', () => closeDetail());
+  const collectBtn = panel.querySelector('.detail-collect');
+  if (collectBtn) {
+    collectBtn.addEventListener('click', () => {
+      toggleCollected(e, collectBtn);
+      collectBtn.textContent = isCollected(e) ? '✓ 已收藏' : '☆ 标记收藏';
+      collectBtn.classList.toggle('done', isCollected(e));
+    });
+  }
+  focusOn(e);
+}
+
+function closeDetail(silent) {
+  const panel = document.getElementById('detail');
+  if (panel) {
+    panel.hidden = true;
+    panel.innerHTML = '';
+  }
+  if (sidebarEl) sidebarEl.classList.remove('detail-mode');
+  detailEntry = null;
+  if (!silent && isMobileLayout()) setSheet('half');
 }
 
 function geoMessage(text, isError) {
@@ -369,8 +557,16 @@ async function boot() {
   renderGroups();
   setupSearch();
   initMap();
+  setupSheet();
+  applyLayout();
   setupGeolocation();
   loadSiteMeta();
 }
+
+window.addEventListener('resize', () => {
+  if (!isMobileLayout() || sheetDrag) return;
+  setSheet(sheetState);
+});
+if (MOBILE_Q.addEventListener) MOBILE_Q.addEventListener('change', applyLayout);
 
 boot();

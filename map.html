@@ -4,12 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>攻略地图</title>
-<link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="assets/style.css?v=2">
 </head>
 <body>
-<div class="app">
-  <aside class="sidebar">
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sheet-bar" id="sheetBar" role="button" tabindex="0" aria-label="展开或收起地点列表">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <span class="sheet-mini" id="sheetMini"></span>
+    </div>
     <header class="side-head">
       <a class="backlink" href="./">← 地图库</a>
       <div class="eyebrow">攻略地图</div>
@@ -20,10 +24,15 @@
       <input id="search" class="search" type="search" placeholder="筛选地点…" autocomplete="off">
     </header>
     <div id="groups"></div>
+    <div id="detail" class="detail-panel" hidden></div>
     <div id="pending"></div>
     <footer class="foot"><span id="dataSource">本地预览</span></footer>
   </aside>
   <div class="map-wrap">
+    <div class="map-topbar">
+      <a class="map-back" href="./">← 地图库</a>
+      <span class="map-city" id="topCity"></span>
+    </div>
     <div id="map"></div>
     <button id="locateBtn" class="locate-btn" type="button">定位我</button>
     <div id="geoMsg" class="geo-msg" hidden></div>
@@ -32,6 +41,6 @@
 <div id="banner" class="banner" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="assets/map.js"></script>
+<script src="assets/map.js?v=2"></script>
 </body>
 </html>
