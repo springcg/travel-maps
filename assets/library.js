@@ -1,0 +1,316 @@
+/* 全局收藏数据层：一份 localStorage，多个页面共用。 */
+(function (global) {
+  'use strict';
+
+  const KEY = 'travel-library:v1';
+  const VERSION = 1;
+  const DEFAULT_NAME = '默认收藏';
+  const LEGACY_PREFIXES = ['travel-viewer-collected:', 'travel-ui-collected:'];
+
+  function uid() {
+    return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function num(value, fallback) {
+    if (value === null || value === undefined || value === '') return fallback ?? null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : (fallback ?? null);
+  }
+
+  function emptyLibrary() {
+    return { version: VERSION, places: {}, collections: [] };
+  }
+
+  function normalize(data) {
+    const lib = emptyLibrary();
+    if (!data || typeof data !== 'object') return lib;
+    const places = data.places && typeof data.places === 'object' ? data.places : {};
+    Object.keys(places).forEach((id) => {
+      const p = places[id];
+      if (!p || typeof p !== 'object') return;
+      lib.places[id] = {
+        name: String(p.name || id),
+        city: String(p.city || ''),
+        lng: num(p.lng),
+        lat: num(p.lat),
+        category: String(p.category || ''),
+        address: String(p.address || ''),
+        source_map: String(p.source_map || ''),
+        note: String(p.note || ''),
+        poi_id: String(p.poi_id || (id.startsWith('name:') ? '' : id)),
+      };
+    });
+    (Array.isArray(data.collections) ? data.collections : []).forEach((c) => {
+      if (!c || typeof c !== 'object') return;
+      const ids = Array.isArray(c.poi_ids) ? c.poi_ids.filter((x) => typeof x === 'string' && x) : [];
+      lib.collections.push({
+        id: String(c.id || uid()),
+        name: String(c.name || '未命名收藏夹'),
+        poi_ids: [...new Set(ids)],
+      });
+    });
+    if (data.version !== VERSION) return emptyLibrary();
+    return lib;
+  }
+
+  let current = (function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return emptyLibrary();
+      return normalize(JSON.parse(raw));
+    } catch (e) {
+      return emptyLibrary();
+    }
+  })();
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(current));
+    } catch (e) {}
+  }
+
+  function get() { return current; }
+
+  function collections() { return current.collections; }
+
+  function placeId(entry) {
+    if (entry && entry.poi_id) return String(entry.poi_id);
+    const name = (entry && (entry.name || entry.display_name || entry.original_name)) || '';
+    return 'name:' + String(name).trim();
+  }
+
+  function normalizeLegacyKey(key) {
+    return /^B[0-9A-Z]{6,}$/i.test(key) ? key : 'name:' + key;
+  }
+
+  function defaultCollection() {
+    let col = current.collections.find((c) => c.name === DEFAULT_NAME);
+    if (!col) {
+      col = { id: 'default', name: DEFAULT_NAME, poi_ids: [] };
+      if (current.collections.some((c) => c.id === 'default')) col.id = uid();
+      current.collections.unshift(col);
+    }
+    return col;
+  }
+
+  function isCollected(entry) {
+    const id = placeId(entry);
+    const col = current.collections.find((c) => c.name === DEFAULT_NAME);
+    return !!(col && col.poi_ids.includes(id));
+  }
+
+  function upsert(entry, sourceMap, city) {
+    const id = placeId(entry);
+    const prev = current.places[id] || {};
+    const name = entry.name || entry.display_name || entry.original_name || prev.name || id;
+    current.places[id] = {
+      name: String(name),
+      city: String(entry.city || city || prev.city || ''),
+      lng: num(entry.lng, prev.lng),
+      lat: num(entry.lat, prev.lat),
+      category: String(entry.category || prev.category || ''),
+      address: String(entry.address || entry.adname || prev.address || ''),
+      source_map: String(sourceMap || entry.source_map || prev.source_map || ''),
+      note: String(entry.note || prev.note || ''),
+      poi_id: String(entry.poi_id || prev.poi_id || ''),
+    };
+    return id;
+  }
+
+  function upsertMany(entries, sourceMap, city) {
+    const ids = entries.map((e) => upsert(e, sourceMap, city));
+    save();
+    return ids;
+  }
+
+  function toggle(entry, sourceMap, city) {
+    const id = upsert(entry, sourceMap, city);
+    const col = defaultCollection();
+    const i = col.poi_ids.indexOf(id);
+    const on = i === -1;
+    if (on) col.poi_ids.push(id);
+    else {
+      col.poi_ids.splice(i, 1);
+      pruneIfUnused(id);
+    }
+    save();
+    return on;
+  }
+
+  function pruneIfUnused(id) {
+    if (current.collections.some((c) => c.poi_ids.includes(id))) return;
+    delete current.places[id];
+  }
+
+  function addToCollection(ids, collectionId, newName) {
+    let col = null;
+    if (collectionId === 'new') {
+      const name = String(newName || '').trim();
+      if (!name) throw new Error('收藏夹名称不能为空');
+      col = current.collections.find((c) => c.name === name) || null;
+      if (!col) {
+        col = { id: uid(), name, poi_ids: [] };
+        current.collections.push(col);
+      }
+    } else {
+      col = current.collections.find((c) => c.id === collectionId) || null;
+      if (!col && newName) {
+        col = { id: uid(), name: String(newName).trim(), poi_ids: [] };
+        current.collections.push(col);
+      }
+    }
+    if (!col) throw new Error('收藏夹不存在');
+    ids.forEach((id) => {
+      if (!col.poi_ids.includes(id)) col.poi_ids.push(id);
+    });
+    save();
+    return col;
+  }
+
+  function removeFromCollections(id, collectionIds) {
+    const cols = collectionIds && collectionIds.length
+      ? current.collections.filter((c) => collectionIds.includes(c.id))
+      : current.collections;
+    cols.forEach((c) => {
+      const i = c.poi_ids.indexOf(id);
+      if (i !== -1) c.poi_ids.splice(i, 1);
+    });
+    pruneIfUnused(id);
+    save();
+  }
+
+  function totalCollected() {
+    const ids = new Set();
+    current.collections.forEach((c) => c.poi_ids.forEach((id) => ids.add(id)));
+    return ids.size;
+  }
+
+  function exportJSON() {
+    const text = JSON.stringify(current, null, 2);
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `travel-library-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function importJSON(text) {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      throw new Error('不是有效的 JSON 文件');
+    }
+    if (!data || data.version !== VERSION) {
+      throw new Error('文件版本不认识（需要 version: 1）');
+    }
+    if (!data.places || typeof data.places !== 'object' || !Array.isArray(data.collections)) {
+      throw new Error('文件缺少 places 或 collections');
+    }
+    current = normalize(data);
+    save();
+    return current;
+  }
+
+  function migrateLegacy() {
+    const keys = [];
+    let found = false;
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !LEGACY_PREFIXES.some((p) => key.startsWith(p))) continue;
+      found = true;
+      let obj;
+      try {
+        obj = JSON.parse(localStorage.getItem(key) || '{}');
+      } catch (e) {
+        continue;
+      }
+      if (!obj || typeof obj !== 'object') continue;
+      Object.keys(obj).forEach((k) => {
+        if (obj[k]) keys.push(normalizeLegacyKey(k));
+      });
+    }
+    if (!found) return 0;
+    const def = defaultCollection();
+    let added = 0;
+    [...new Set(keys)].forEach((id) => {
+      if (!current.places[id]) {
+        const isName = id.startsWith('name:');
+        current.places[id] = {
+          name: isName ? id.slice(5) : id,
+          city: '', lng: null, lat: null, category: '', address: '',
+          source_map: '', note: '', poi_id: isName ? '' : id,
+        };
+      }
+      if (!def.poi_ids.includes(id)) {
+        def.poi_ids.push(id);
+        added += 1;
+      }
+    });
+    LEGACY_PREFIXES.forEach((prefix) => {
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(prefix)) localStorage.removeItem(key);
+      }
+    });
+    save();
+    return added;
+  }
+
+  function bindIO(exportSelector, importSelector) {
+    const ex = document.querySelector(exportSelector);
+    if (ex) {
+      ex.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        exportJSON();
+      });
+    }
+    const im = document.querySelector(importSelector);
+    if (im) {
+      im.addEventListener('change', async () => {
+        const file = im.files && im.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          let data;
+          try { data = JSON.parse(text); } catch (e) { throw new Error('不是有效的 JSON 文件'); }
+          if (!data || data.version !== VERSION) throw new Error('文件版本不认识（需要 version: 1）');
+          if (!confirm('导入会替换当前浏览器里的全部收藏，确定继续？')) {
+            im.value = '';
+            return;
+          }
+          importJSON(text);
+          location.reload();
+        } catch (err) {
+          alert('导入失败：' + err.message);
+          im.value = '';
+        }
+      });
+    }
+  }
+
+  global.TravelLibrary = {
+    KEY,
+    VERSION,
+    get,
+    save,
+    placeId,
+    isCollected,
+    toggle,
+    upsert,
+    upsertMany,
+    collections,
+    defaultCollection,
+    addToCollection,
+    removeFromCollections,
+    totalCollected,
+    exportJSON,
+    importJSON,
+    migrateLegacy,
+    bindIO,
+  };
+})(window);

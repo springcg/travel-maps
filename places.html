@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全国收藏地图</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<link rel="stylesheet" href="assets/style.css?v=5">
+</head>
+<body class="places">
+<div id="placesMap"></div>
+
+<section class="places-panel">
+  <header class="places-head">
+    <a class="backlink" href="./">← 地图库</a>
+    <div class="eyebrow">MY PLACES</div>
+    <h1>全国收藏地图</h1>
+    <div class="places-meta" id="placesMeta">加载中…</div>
+  </header>
+  <div class="places-chips" id="collectionChips"></div>
+  <div class="places-note" id="noCoord"></div>
+  <div class="tool-row places-tools">
+    <button id="libExport" class="tool-btn" type="button">导出收藏</button>
+    <label class="tool-btn">导入<input class="visually-hidden" id="libImport" type="file" accept="application/json,.json"></label>
+    <a class="tool-btn" href="./">地图库</a>
+  </div>
+  <div class="legend places-legend">
+    <span><i style="background:var(--food)"></i>美食</span>
+    <span><i style="background:var(--sight)"></i>景点</span>
+    <span><i style="background:var(--stay)"></i>住宿</span>
+    <span><i style="background:var(--other)"></i>其他</span>
+  </div>
+</section>
+
+<div id="placesEmpty" class="places-empty" hidden>
+  <h2>还没有收藏</h2>
+  <p>打开任意一张攻略地图，点 ☆ 或「选择地点」把地点加入收藏夹。</p>
+  <a class="primary-btn" href="./">去地图库</a>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="assets/library.js?v=2"></script>
+<script src="assets/places.js?v=2"></script>
+</body>
+</html>

@@ -2,6 +2,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));
 
+function setupLibrary() {
+  if (!window.TravelLibrary) return;
+  TravelLibrary.migrateLegacy();
+  const countEl = document.getElementById('collectedCount');
+  if (countEl) countEl.textContent = TravelLibrary.totalCollected();
+  TravelLibrary.bindIO('#libExport', '#libImport');
+}
+
 async function boot() {
   const grid = document.getElementById('cards');
   const meta = document.getElementById('gMeta');
@@ -56,3 +64,4 @@ async function boot() {
 }
 
 boot();
+setupLibrary();

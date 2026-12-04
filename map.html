@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>攻略地图</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=5">
 </head>
 <body>
 <div class="app" id="app">
@@ -22,8 +22,19 @@
       <div class="stats" id="stats"></div>
       <div class="legend" id="legend"></div>
       <input id="search" class="search" type="search" placeholder="筛选地点…" autocomplete="off">
+      <div class="tool-row">
+        <button id="selectBtn" class="tool-btn" type="button">选择地点</button>
+        <a class="tool-btn" href="places.html">收藏地图</a>
+        <button id="libExport" class="tool-btn" type="button">导出</button>
+        <label class="tool-btn">导入<input class="visually-hidden" id="libImport" type="file" accept="application/json,.json"></label>
+      </div>
     </header>
     <div id="groups"></div>
+    <div id="selectBar" class="select-bar" hidden>
+      <span id="selectInfo">已选 0 个</span>
+      <button id="selectAdd" class="primary-btn" type="button" disabled>加入收藏夹</button>
+      <button id="selectCancel" class="tool-btn" type="button">取消</button>
+    </div>
     <div id="detail" class="detail-panel" hidden></div>
     <div id="pending"></div>
     <footer class="foot"><span id="dataSource">本地预览</span></footer>
@@ -39,8 +50,18 @@
   </div>
 </div>
 <div id="banner" class="banner" hidden></div>
+<dialog id="collectionDialog" class="collect-dialog">
+  <h3>加入收藏夹</h3>
+  <div id="collectionList" class="collection-list"></div>
+  <input id="newCollectionName" class="new-col-input" type="text" placeholder="新建收藏夹名称，如 广州3日游" maxlength="40">
+  <div class="dialog-actions">
+    <button id="collectionCancel" class="tool-btn" type="button">取消</button>
+    <button id="collectionConfirm" class="primary-btn" type="button">加入</button>
+  </div>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="assets/map.js?v=2"></script>
+<script src="assets/library.js?v=2"></script>
+<script src="assets/map.js?v=6"></script>
 </body>
 </html>

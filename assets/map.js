@@ -8,14 +8,10 @@ const MAP_ID = params.get('id');
 
 const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const STORAGE_KEY = 'travel-viewer-collected:' + MAP_ID;
 
-let collected = {};
-try {
-  collected = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
-} catch (e) {
-  collected = {};
-}
+const LIB = window.TravelLibrary;
+let migratedCount = 0;
+try { migratedCount = LIB ? LIB.migrateLegacy() : 0; } catch (e) { migratedCount = 0; }
 
 let DATA = null;
 let map = null;
@@ -31,6 +27,8 @@ const sheetBar = document.getElementById('sheetBar');
 let sheetState = 'half';
 let sheetDrag = null;
 let detailEntry = null;
+let selectMode = false;
+const selected = new Set();
 
 function viewportHeight() {
   return (window.visualViewport && window.visualViewport.height) || window.innerHeight;
@@ -114,8 +112,7 @@ function applyLayout() {
   if (map) setTimeout(() => map.invalidateSize(), 80);
 }
 
-function collectedKey(e) { return e.poi_id || e.name; }
-function isCollected(e) { return !!collected[collectedKey(e)]; }
+function isCollected(e) { return !!LIB && LIB.isCollected(e); }
 
 function amapUrl(e) {
   if (e.poi_id) {
@@ -133,22 +130,131 @@ function updateCollectedStat() {
 }
 
 function toggleCollected(e, btn) {
-  const key = collectedKey(e);
-  if (collected[key]) delete collected[key];
-  else collected[key] = true;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(collected)); } catch (err) {}
-  const done = !!collected[key];
+  if (!LIB) return;
+  const done = LIB.toggle(e, MAP_ID, DATA && DATA.city);
   btn.textContent = done ? '✓' : '☆';
   btn.classList.toggle('done', done);
-  btn.title = done ? '本地已收藏，点击取消' : '本地标记已收藏（不会同步高德账号）';
+  btn.title = done ? '已收藏，点击取消' : '收藏到「默认收藏」';
   updateCollectedStat();
   refreshMarks(e);
 }
 
-function banner(text) {
+function refreshSelectionUI() {
+  allEntries.forEach((e) => {
+    const on = selected.has(LIB.placeId(e));
+    const row = document.querySelector(`.spot-row[data-eid="${e.id}"]`);
+    if (row) {
+      row.classList.toggle('selected', on);
+      const box = row.querySelector('.sel');
+      if (box) box.classList.toggle('on', on);
+    }
+    const marker = markers[e.id];
+    const el = marker && marker.getElement();
+    if (el) el.classList.toggle('selected', on);
+  });
+  const info = document.getElementById('selectInfo');
+  if (info) info.textContent = `已选 ${selected.size} 个`;
+  const add = document.getElementById('selectAdd');
+  if (add) add.disabled = selected.size === 0;
+}
+
+function setSelectMode(on) {
+  selectMode = !!on;
+  document.body.classList.toggle('select-mode', selectMode);
+  const btn = document.getElementById('selectBtn');
+  if (btn) {
+    btn.textContent = selectMode ? '退出选择' : '选择地点';
+    btn.classList.toggle('active', selectMode);
+  }
+  const bar = document.getElementById('selectBar');
+  if (bar) bar.hidden = !selectMode;
+  if (!selectMode) selected.clear();
+  allEntries.forEach((e) => {
+    const marker = markers[e.id];
+    if (!marker) return;
+    if (selectMode) marker.unbindPopup();
+    else marker.bindPopup(popupHtml(e), { maxWidth: 320 });
+  });
+  if (selectMode && isMobileLayout()) setSheet('half');
+  refreshSelectionUI();
+}
+
+function toggleSelect(e) {
+  const id = LIB.placeId(e);
+  if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  refreshSelectionUI();
+}
+
+function openCollectionDialog() {
+  const dlg = document.getElementById('collectionDialog');
+  const list = document.getElementById('collectionList');
+  if (!dlg || !list || !selected.size) return;
+  const cols = LIB.collections();
+  const options = cols.map((c, i) =>
+    `<label class="col-opt"><input type="radio" name="col" value="${esc(c.id)}"${i === 0 ? ' checked' : ''}>`
+    + `<span>${esc(c.name)}</span><em>${c.poi_ids.length}</em></label>`);
+  options.push('<label class="col-opt"><input type="radio" name="col" value="__new__"><span>新建收藏夹</span></label>');
+  list.innerHTML = options.join('');
+  const nameInput = document.getElementById('newCollectionName');
+  if (nameInput) nameInput.value = '';
+  if (!cols.length) {
+    const first = list.querySelector('input[value="__new__"]');
+    if (first) first.checked = true;
+  }
+  const syncNew = () => {
+    const v = list.querySelector('input[name="col"]:checked');
+    if (nameInput) nameInput.classList.toggle('show', !!v && v.value === '__new__');
+  };
+  list.querySelectorAll('input[name="col"]').forEach((r) => r.addEventListener('change', syncNew));
+  syncNew();
+  dlg.showModal();
+}
+
+function confirmAddToCollection() {
+  const dlg = document.getElementById('collectionDialog');
+  const list = document.getElementById('collectionList');
+  const v = list && list.querySelector('input[name="col"]:checked');
+  if (!dlg || !v) return;
+  const nameInput = document.getElementById('newCollectionName');
+  let newName = '';
+  if (v.value === '__new__') {
+    newName = nameInput ? nameInput.value.trim() : '';
+    if (!newName) {
+      if (nameInput) nameInput.focus();
+      return;
+    }
+  }
+  const entries = allEntries.filter((e) => selected.has(LIB.placeId(e)));
+  const ids = [...new Set(entries.map((e) => LIB.placeId(e)))];
+  LIB.upsertMany(entries, MAP_ID, DATA && DATA.city);
+  const col = LIB.addToCollection(ids, v.value === '__new__' ? 'new' : v.value, newName);
+  dlg.close();
+  setSelectMode(false);
+  updateCollectedStat();
+  banner(`已把 ${ids.length} 个地点加入「${col.name}」`, true);
+}
+
+function setupCollectTools() {
+  const selectBtn = document.getElementById('selectBtn');
+  if (selectBtn) selectBtn.addEventListener('click', () => setSelectMode(!selectMode));
+  const cancel = document.getElementById('selectCancel');
+  if (cancel) cancel.addEventListener('click', () => setSelectMode(false));
+  const add = document.getElementById('selectAdd');
+  if (add) add.addEventListener('click', openCollectionDialog);
+  const dlgCancel = document.getElementById('collectionCancel');
+  if (dlgCancel) dlgCancel.addEventListener('click', () => document.getElementById('collectionDialog').close());
+  const dlgOk = document.getElementById('collectionConfirm');
+  if (dlgOk) dlgOk.addEventListener('click', confirmAddToCollection);
+  if (LIB) LIB.bindIO('#libExport', '#libImport');
+}
+
+function banner(text, autoHide) {
   const el = $('#banner');
   el.textContent = text;
   el.hidden = false;
+  if (banner._timer) clearTimeout(banner._timer);
+  if (autoHide) banner._timer = setTimeout(() => { el.hidden = true; }, 4000);
 }
 
 function renderHeader() {
@@ -163,7 +269,7 @@ function renderHeader() {
     `<span class="chip"><b>${s.located}</b> / ${s.total} 个地点</span>` +
     `<span class="chip"><b>${s.groups}</b> 片区域</span>` +
     (s.pending ? `<span class="chip"><b>${s.pending}</b> 个未定位</span>` : '') +
-    `<span class="chip" id="collectedStat" title="本地记录，不会同步到高德账号"><b>0</b> / ${s.total} 已收藏</span>`;
+    `<span class="chip" id="collectedStat" title="收藏到「默认收藏」，可在收藏地图里统一查看"><b>0</b> / ${s.total} 已收藏</span>`;
   updateCollectedStat();
 
   const cats = [...new Set(allEntries.map((e) => e.category))];
@@ -192,6 +298,11 @@ function renderGroups() {
     g.entries.forEach((e) => {
       const row = document.createElement('div');
       row.className = 'spot-row';
+      row.dataset.eid = e.id;
+
+      const sel = document.createElement('span');
+      sel.className = 'sel';
+      sel.setAttribute('aria-hidden', 'true');
 
       const btn = document.createElement('button');
       btn.className = 'spot';
@@ -200,7 +311,10 @@ function renderGroups() {
         `<span class="pin pin-${e.cat}">${e.num}</span>` +
         `<span class="spot-text"><strong>${esc(e.name)}</strong>` +
         `<small>${esc(e.address || e.adname || '')}</small></span>`;
-      btn.addEventListener('click', () => focusSpot(e.id));
+      btn.addEventListener('click', () => {
+        if (selectMode) toggleSelect(e);
+        else focusSpot(e.id);
+      });
 
       const amap = document.createElement('a');
       amap.className = 'amap-mini';
@@ -216,13 +330,13 @@ function renderGroups() {
       mark.type = 'button';
       mark.className = 'mark' + (done ? ' done' : '');
       mark.textContent = done ? '✓' : '☆';
-      mark.title = done ? '本地已收藏，点击取消' : '本地标记已收藏（不会同步高德账号）';
+      mark.title = done ? '已收藏，点击取消' : '收藏到「默认收藏」';
       mark.addEventListener('click', (ev) => {
         ev.stopPropagation();
         toggleCollected(e, mark);
       });
 
-      row.append(btn, amap, mark);
+      row.append(sel, btn, amap, mark);
       list.appendChild(row);
     });
     sec.appendChild(list);
@@ -265,7 +379,12 @@ function initMap() {
     banner('地图库未能加载，当前只能查看左侧列表。请检查网络后刷新。');
     return;
   }
-  map = L.map('map', { zoomControl: true, scrollWheelZoom: true })
+  map = L.map('map', {
+    zoomControl: true,
+    scrollWheelZoom: false,
+    touchZoom: false,
+    zoomSnap: 0.1,
+  })
     .setView(DATA.center || [23.1291, 113.2644], 11);
 
   const gaode = L.tileLayer(
@@ -288,6 +407,10 @@ function initMap() {
     const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
     marker.bindPopup(popupHtml(e), { maxWidth: 320 });
     marker.on('click', () => {
+      if (selectMode) {
+        toggleSelect(e);
+        return;
+      }
       if (isMobileLayout()) {
         marker.closePopup();
         openDetail(e);
@@ -308,6 +431,98 @@ function initMap() {
   } else {
     banner('暂无可定位地点，左侧保留来源和未定位项。');
   }
+}
+
+function setupTwoFingerGestures() {
+  if (!map) return;
+  const container = map.getContainer();
+  let gesture = null;
+
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((type) => {
+    container.addEventListener(type, (ev) => ev.preventDefault(), { passive: false });
+  });
+
+  const measure = (touches) => {
+    const a = touches[0];
+    const b = touches[1];
+    return {
+      dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+      mid: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 },
+    };
+  };
+
+  container.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2) return;
+    const { dist, mid } = measure(e.touches);
+    gesture = { mode: null, startDist: dist, startZoom: map.getZoom(), lastMid: mid };
+    map.dragging.disable();
+  }, { passive: true });
+
+  container.addEventListener('touchmove', (e) => {
+    if (!gesture || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const { dist, mid } = measure(e.touches);
+    const scale = dist / gesture.startDist;
+
+    if (!gesture.mode) {
+      const moved = Math.hypot(mid.x - gesture.lastMid.x, mid.y - gesture.lastMid.y);
+      if (Math.abs(scale - 1) > 0.18) gesture.mode = 'zoom';
+      else if (moved > 8) gesture.mode = 'pan';
+      else return;
+    }
+
+    if (gesture.mode === 'pan') {
+      map.panBy([gesture.lastMid.x - mid.x, gesture.lastMid.y - mid.y], { animate: false });
+    } else {
+      const zoom = gesture.startZoom + Math.log2(scale);
+      const pin = map.containerPointToLatLng(L.point(mid.x, mid.y));
+      map.setZoomAround(pin, zoom, { animate: false });
+    }
+    gesture.lastMid = mid;
+  }, { passive: false });
+
+  const finish = (e) => {
+    if (!gesture) return;
+    if (!e.touches || e.touches.length < 2) {
+      gesture = null;
+      map.dragging.enable();
+    }
+  };
+  container.addEventListener('touchend', finish);
+  container.addEventListener('touchcancel', finish);
+}
+
+function setupWheelGestures() {
+  if (!map) return;
+  const container = map.getContainer();
+  let gestureZoom = null;
+
+  container.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    if (ev.ctrlKey || ev.metaKey) {
+      const pin = map.mouseEventToLatLng(ev);
+      map.setZoomAround(pin, map.getZoom() - ev.deltaY * 0.02, { animate: false });
+      return;
+    }
+    map.panBy([ev.deltaX, ev.deltaY], { animate: false });
+  }, { passive: false });
+
+  container.addEventListener('gesturestart', (ev) => {
+    if (isMobileLayout()) return;
+    ev.preventDefault();
+    gestureZoom = map.getZoom();
+  }, { passive: false });
+  container.addEventListener('gesturechange', (ev) => {
+    if (isMobileLayout()) return;
+    ev.preventDefault();
+    if (gestureZoom == null) return;
+    map.setZoomAround(map.getCenter(), gestureZoom + Math.log2(ev.scale), { animate: false });
+  }, { passive: false });
+  container.addEventListener('gestureend', (ev) => {
+    if (isMobileLayout()) return;
+    ev.preventDefault();
+    gestureZoom = null;
+  }, { passive: false });
 }
 
 function focusSpot(id) {
@@ -332,7 +547,7 @@ function refreshMarks(e) {
     const done = isCollected(e);
     mark.textContent = done ? '✓' : '☆';
     mark.classList.toggle('done', done);
-    mark.title = done ? '本地已收藏，点击取消' : '本地标记已收藏（不会同步高德账号）';
+    mark.title = done ? '已收藏，点击取消' : '收藏到「默认收藏」';
   });
 }
 
@@ -356,7 +571,7 @@ function detailHtml(e) {
       ${link}
       <button class="detail-collect${done ? ' done' : ''}" type="button">${done ? '✓ 已收藏' : '☆ 标记收藏'}</button>
     </div>
-    <div class="detail-hint">在高德详情页点星标可同步到高德账号；这里的收藏只记在本机。</div>`;
+    <div class="detail-hint">在高德详情页点星标可同步到高德账号；这里的收藏存进全局「默认收藏」，可在收藏地图查看。</div>`;
 }
 
 function focusOn(e) {
@@ -553,14 +768,31 @@ async function boot() {
   DATA.cat_slug = DATA.cat_slug || {};
   DATA.groups.forEach((g) => (g.entries || []).forEach((e) => allEntries.push(e)));
 
+  if (LIB) {
+    let hydrated = false;
+    allEntries.forEach((e) => {
+      if (LIB.get().places[LIB.placeId(e)]) {
+        LIB.upsert(e, MAP_ID, DATA.city);
+        hydrated = true;
+      }
+    });
+    if (hydrated) LIB.save();
+  }
+
   renderHeader();
   renderGroups();
   setupSearch();
+  setupCollectTools();
   initMap();
+  setupTwoFingerGestures();
+  setupWheelGestures();
   setupSheet();
   applyLayout();
   setupGeolocation();
   loadSiteMeta();
+  if (migratedCount > 0) {
+    banner(`已把 ${migratedCount} 个旧收藏迁移到「默认收藏」`, true);
+  }
 }
 
 window.addEventListener('resize', () => {
