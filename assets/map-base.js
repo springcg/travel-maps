@@ -1,0 +1,44 @@
+/* Leaflet 底图初始化：高德瓦片 + 统一手势 + 可选 OSM/比例尺/定位。 */
+(function (global) {
+  'use strict';
+
+  const AMAP_URL = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
+
+  function create(el, opts) {
+    const o = opts || {};
+    if (typeof L === 'undefined') return null;
+
+    const map = L.map(el, {
+      zoomControl: true,
+      attributionControl: true,
+      scrollWheelZoom: false,
+      touchZoom: false,
+      zoomSnap: 0.1,
+    });
+
+    const gaode = L.tileLayer(AMAP_URL, {
+      subdomains: ['1', '2', '3', '4'],
+      maxZoom: 19,
+      attribution: '© 高德地图',
+    }).addTo(map);
+
+    if (o.osm) {
+      const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors',
+      });
+      L.control.layers({ '高德地图': gaode, 'OpenStreetMap': osm }).addTo(map);
+    }
+    if (o.scale) L.control.scale({ imperial: false }).addTo(map);
+
+    map.setView(o.center || [35, 105], o.zoom || 4);
+
+    if (global.TravelMapGestures) global.TravelMapGestures.attach(map);
+    const geo = (o.geolocate !== false && global.TravelGeo)
+      ? global.TravelGeo.attach(map, o.geoOptions || {}) : null;
+
+    return { map, geo, baseLayer: gaode };
+  }
+
+  global.TravelMapBase = { create, AMAP_URL };
+})(window);

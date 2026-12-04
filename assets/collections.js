@@ -2,11 +2,9 @@
 (() => {
   'use strict';
 
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[ch]));
+  const { esc, $, $$, hasCoord, isMobileLayout } = window.TravelCore;
+  const { pinHtml } = window.TravelCategories;
+  const { amapUrl } = window.TravelData;
 
   const LIB = window.TravelLibrary;
   if (!LIB) {
@@ -15,219 +13,41 @@
   }
   LIB.migrateLegacy();
 
-  const CAT_SLUG = {
-    美食: 'food', 景点: 'sight', 住宿: 'stay', 购物: 'shop', 玩乐: 'play', 交通: 'transit', 其他: 'other',
-  };
-  const catSlug = (cat) => CAT_SLUG[cat] || 'other';
-  const ICONS = window.TRAVEL_ICONS || {};
-  const CAT_ICON = {
-    美食: 'maki:restaurant', 景点: 'maki:attraction', 住宿: 'maki:lodging', 购物: 'maki:shop',
-    玩乐: 'maki:amusement-park', 交通: 'maki:rail', 其他: 'maki:marker',
-  };
-
-  function iconBody(name) {
-    return ICONS[name] || ICONS['maki:marker'] || { v: '0 0 15 15', b: '' };
-  }
-
-  function pinHtml(place) {
-    const ic = iconBody(place.icon || CAT_ICON[place.category || '其他']);
-    const slug = place.cat || catSlug(place.category);
-    const num = place.num != null && place.num !== '' ? `<b class="pin-num">${esc(place.num)}</b>` : '';
-    return `<span class="pin pin-${slug}">`
-      + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg>${num}</span>`;
-  }
-
   const state = {
     active: null,
     live: new Map(),
-    indexMaps: [],
+    titles: new Map(),
     markerById: new Map(),
   };
 
   let map = null;
-  let dialogPlace = null;
 
-  const MOBILE_Q = window.matchMedia('(max-width: 840px)');
-  const isMobileLayout = () => MOBILE_Q.matches;
   const sidebarEl = document.getElementById('sidebar');
   const sheetBar = document.getElementById('sheetBar');
-  let sheetState = 'half';
-  let sheetDrag = null;
-
-  function viewportHeight() {
-    return (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-  }
-
-  function sheetHeights() {
-    const h = viewportHeight();
-    return { peek: 52, half: Math.round(h * 0.48), full: Math.round(h * 0.88) };
-  }
-
-  function applySheetHeight(height, stateName) {
-    if (!sidebarEl) return;
-    sidebarEl.style.height = height + 'px';
-    document.documentElement.style.setProperty('--sheet-h', height + 'px');
-    if (stateName) {
-      sheetState = stateName;
-      sidebarEl.classList.toggle('sheet-peek', stateName === 'peek');
-    }
-  }
-
-  function setSheet(stateName) {
-    if (!isMobileLayout()) return;
-    const heights = sheetHeights();
-    applySheetHeight(heights[stateName] ?? heights.half, stateName);
-  }
-
-  function setupSheet() {
-    if (!sheetBar) return;
-    sheetBar.addEventListener('pointerdown', (ev) => {
-      if (!isMobileLayout()) return;
-      sheetDrag = {
-        startY: ev.clientY,
-        startH: sidebarEl.getBoundingClientRect().height,
-        moved: false,
-      };
-      sidebarEl.classList.add('dragging');
-      try { sheetBar.setPointerCapture(ev.pointerId); } catch (e) {}
-    });
-    sheetBar.addEventListener('pointermove', (ev) => {
-      if (!sheetDrag) return;
-      const dy = ev.clientY - sheetDrag.startY;
-      if (Math.abs(dy) > 4) sheetDrag.moved = true;
-      const { peek, full } = sheetHeights();
-      const height = Math.min(full, Math.max(peek, sheetDrag.startH - dy));
-      applySheetHeight(height);
-    });
-    const finish = () => {
-      if (!sheetDrag) return;
-      sidebarEl.classList.remove('dragging');
-      const { peek, half, full } = sheetHeights();
-      const height = sidebarEl.getBoundingClientRect().height;
-      const moved = sheetDrag.moved;
-      sheetDrag = null;
-      if (!moved) {
-        setSheet(sheetState === 'full' ? 'half' : 'full');
-        return;
-      }
-      const target = height < (peek + half) / 2 ? 'peek'
-        : height < (half + full) / 2 ? 'half' : 'full';
-      setSheet(target);
-    };
-    sheetBar.addEventListener('pointerup', finish);
-    sheetBar.addEventListener('pointercancel', finish);
-    sheetBar.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' || ev.key === ' ') {
-        ev.preventDefault();
-        setSheet(sheetState === 'full' ? 'half' : 'full');
-      }
-    });
-  }
-
-  function applyLayout() {
-    if (!sidebarEl) return;
-    if (isMobileLayout()) {
-      setSheet(sheetState);
-    } else {
-      sidebarEl.style.height = '';
-      sidebarEl.classList.remove('sheet-peek', 'dragging');
-      document.documentElement.style.setProperty('--sheet-h', '0px');
-    }
-    if (map) setTimeout(() => map.invalidateSize(), 80);
-  }
-
-  function sheetOffset() {
-    if (!isMobileLayout()) return 0;
-    const heights = sheetHeights();
-    return heights[sheetState] ?? heights.half;
-  }
-
-  const numOrNull = (value) => {
-    if (value == null || value === '') return null;
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-  };
-  const hasCoord = (place) => Number.isFinite(place.lng) && Number.isFinite(place.lat);
-
-  function amapUrl(place) {
-    if (place.poi_id) {
-      return `https://uri.amap.com/poidetail?poiid=${encodeURIComponent(place.poi_id)}&src=travel-viewer&callnative=1`;
-    }
-    if (hasCoord(place)) {
-      return `https://uri.amap.com/marker?position=${place.lng},${place.lat}`
-        + `&name=${encodeURIComponent(place.name)}&src=travel-viewer&callnative=1`;
-    }
-    return '';
-  }
-
-  function sourceTitle(id) {
-    return state.indexMaps.find((m) => m.id === id)?.title || '';
-  }
+  const sheet = window.TravelSheet.create({
+    sidebar: sidebarEl,
+    handle: sheetBar,
+    onLayout: () => { if (map) setTimeout(() => map.invalidateSize(), 80); },
+  });
 
   async function loadLive() {
     try {
-      const res = await fetch('data/index.json', { cache: 'no-cache' });
-      if (!res.ok) throw new Error('index.json');
-      const index = await res.json();
-      state.indexMaps = (index.maps || []).filter((m) => !m.private && m.file);
-      const live = new Map();
-      await Promise.all(state.indexMaps.map(async (meta) => {
-        try {
-          const r = await fetch(`data/${meta.file}`, { cache: 'no-cache' });
-          if (!r.ok) return;
-          const doc = await r.json();
-          const title = meta.title || doc.title || meta.city || doc.city || meta.id;
-          (doc.groups || []).forEach((group) => {
-            (group.entries || []).forEach((entry) => {
-              if (!entry || !entry.name) return;
-              const id = LIB.placeId(entry);
-              const source = { id: meta.id, title };
-              const found = live.get(id);
-              if (found) {
-                if (!found.sources.some((s) => s.id === meta.id)) found.sources.push(source);
-                return;
-              }
-              live.set(id, Object.assign({}, entry, {
-                placeId: id,
-                lng: numOrNull(entry.lng),
-                lat: numOrNull(entry.lat),
-                sources: [source],
-                city: doc.city || meta.city || '',
-              }));
-            });
-          });
-        } catch (err) {
-          console.warn('读取地图失败', meta.id, err);
-        }
-      }));
-      state.live = live;
+      const loaded = await window.TravelData.loadAllPlaces();
+      state.live = loaded.places;
+      state.titles = loaded.titles;
     } catch (err) {
       console.warn('地点数据加载失败，仅显示本地收藏快照', err);
       state.live = new Map();
+      state.titles = new Map();
     }
   }
 
   function resolvePlace(id) {
-    const live = state.live.get(id);
-    if (live) return live;
-    const stored = LIB.get()?.places?.[id];
-    if (stored) {
-      const mapId = stored.source_map || '';
-      return Object.assign({}, stored, {
-        placeId: id,
-        lng: numOrNull(stored.lng),
-        lat: numOrNull(stored.lat),
-        sources: mapId ? [{ id: mapId, title: sourceTitle(mapId) || mapId }] : [],
-      });
-    }
-    return {
-      placeId: id,
-      name: id.startsWith('name:') ? id.slice(5) : id,
-      category: '其他',
-      lng: null,
-      lat: null,
-      sources: [],
-    };
+    return window.TravelData.resolvePlace(id, {
+      places: state.live,
+      lib: LIB,
+      titles: state.titles,
+    });
   }
 
   function visibleCollections() {
@@ -270,7 +90,7 @@
   }
 
   function collectionTags(cols) {
-    return cols.map((col) => `<span class="all-tag col"><i style="background:${esc(col.color)}"></i>${esc(col.name)}</span>`).join('');
+    return window.TravelCollectionsUI.chips(cols);
   }
 
   function collectionRow(place, current) {
@@ -334,7 +154,7 @@
       section.querySelector('[data-act="map"]')?.addEventListener('click', () => {
         state.active = new Set([col.id]);
         writeUrl();
-        if (isMobileLayout()) setSheet('peek');
+        if (isMobileLayout()) sheet?.set('peek');
         renderAll({ fit: true });
       });
       section.querySelector('[data-act="rename"]')?.addEventListener('click', () => {
@@ -394,7 +214,7 @@
     if (!fit) return;
     if (points.length) {
       const options = { maxZoom: 14, animate: false };
-      if (isMobileLayout()) options.paddingBottomRight = [0, sheetOffset()];
+      if (isMobileLayout()) options.paddingBottomRight = [0, sheet ? sheet.offset() : 0];
       map.fitBounds(L.latLngBounds(points).pad(0.15), options);
     } else {
       map.setView([35, 105], 4, { animate: false });
@@ -402,20 +222,7 @@
   }
 
   function popupHtml(place) {
-    const cols = LIB.collectionsOf(place.placeId);
-    const amap = amapUrl(place);
-    const meta = [place.category || '其他', place.subtype, (place.sources || [])[0]?.title].filter(Boolean).map(esc).join(' · ');
-    return `<div class="all-pop">
-      <h3>${esc(place.name)}</h3>
-      <div class="pop-meta">${meta}</div>
-      ${place.address ? `<p class="pop-addr">${esc(place.address)}</p>` : ''}
-      ${place.note ? `<p class="pop-note">${esc(place.note)}</p>` : ''}
-      <div class="pop-cols">${cols.length ? collectionTags(cols) : '<span class="pop-none">还没收藏</span>'}</div>
-      <div class="pop-actions">
-        <button class="primary-btn" type="button" data-act="members">收藏夹</button>
-        ${amap ? `<a class="tool-btn" href="${esc(amap)}" target="_blank" rel="noopener">高德打开</a>` : ''}
-      </div>
-    </div>`;
+    return window.TravelPopup.place(place, { lib: LIB, action: 'members', actionLabel: '收藏夹' });
   }
 
   function updateMeta() {
@@ -472,100 +279,38 @@
     updateMeta();
   }
 
-  function ensureCollections() {
-    if (!LIB.collections().length) LIB.createCollection(LIB.DEFAULT_NAME || '默认收藏');
-    return LIB.collections();
-  }
-
-  function drawDialog() {
-    const place = dialogPlace;
-    if (!place) return;
-    const cols = ensureCollections();
-    const held = new Set(LIB.collectionsOf(place.placeId).map((col) => col.id));
-    $('#placeCollectionsList').innerHTML = cols.map((col) => `<label class="col-opt">
-      <input type="checkbox" value="${esc(col.id)}"${held.has(col.id) ? ' checked' : ''}>
-      <i style="background:${esc(col.color)}"></i>
-      <span>${esc(col.name)}</span>
-      <b>${(col.poi_ids || []).length}</b>
-    </label>`).join('');
-    $$('#placeCollectionsList input').forEach((input) => {
-      input.addEventListener('change', () => {
-        try {
-          LIB.setMembership(place, place.sources?.[0]?.id || place.source_map || '', place.city || '', input.value, input.checked);
-        } catch (err) {
-          alert(err.message);
-        }
-        renderAll({ fit: false });
-        drawDialog();
-      });
-    });
-  }
-
   function openDialog(place) {
-    dialogPlace = place;
-    $('#placeCollectionsTitle').textContent = `收藏「${place.name}」`;
-    drawDialog();
-    const dlg = $('#placeCollectionsDialog');
-    if (!dlg.open) dlg.showModal();
+    window.TravelCollectionsUI.openDialog(place, {
+      lib: LIB,
+      sourceMap: place.sources?.[0]?.id || place.source_map || '',
+      city: place.city || '',
+      onChange: () => renderAll({ fit: false }),
+    });
   }
 
   function locate(place) {
     if (!map || !hasCoord(place)) return;
-    if (isMobileLayout()) setSheet('peek');
+    if (isMobileLayout()) sheet?.set('peek');
     map.panTo([place.lat, place.lng], { animate: true, duration: 0.45 });
     const marker = state.markerById.get(place.placeId);
     if (marker) marker.openPopup();
   }
 
   function setupMap() {
-    map = L.map('map', {
-      zoomControl: true,
-      attributionControl: true,
-      scrollWheelZoom: false,
-      touchZoom: false,
-      zoomSnap: 0.1,
+    const created = window.TravelMapBase.create('map', {
+      center: [35, 105],
+      zoom: 4,
+      geolocate: true,
+      geoOptions: {
+        onLocate: () => { if (isMobileLayout()) sheet?.set('peek'); },
+      },
     });
-    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
-      subdomains: ['1', '2', '3', '4'],
-      maxZoom: 18,
-      attribution: '© 高德地图',
-    }).addTo(map);
-    map.setView([35, 105], 4);
-    window.TravelMapGestures?.attach(map);
-    window.TravelGeo?.attach(map, {
-      onLocate: () => { if (isMobileLayout()) setSheet('peek'); },
-    });
-  }
-
-  function setupDialog() {
-    const dlg = $('#placeCollectionsDialog');
-    $('#placeCollectionsClose').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('close', () => { dialogPlace = null; });
-    dlg.addEventListener('click', (ev) => {
-      if (ev.target === dlg) dlg.close();
-    });
-    $('#placeNewCollectionBtn').addEventListener('click', () => {
-      const name = (prompt('新收藏夹名称，如 广州3日游', '') || '').trim();
-      if (!name || !dialogPlace) return;
-      let col;
-      try {
-        col = LIB.createCollection(name);
-      } catch (err) {
-        alert(err.message);
-        return;
-      }
-      LIB.setMembership(dialogPlace, dialogPlace.sources?.[0]?.id || dialogPlace.source_map || '', dialogPlace.city || '', col.id, true);
-      renderAll({ fit: false });
-      drawDialog();
-    });
+    map = created ? created.map : null;
   }
 
   async function boot() {
     setupMap();
-    setupSheet();
-    applyLayout();
-    setupDialog();
-    window.addEventListener('resize', applyLayout);
+    sheet?.applyLayout();
     await loadLive();
     state.active = readActiveFromUrl();
     normalizeActive();

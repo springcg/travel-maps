@@ -1,12 +1,10 @@
-/* 所有地点：汇总 data/index.json 里所有公开攻略地图的地点，检索 + 地图 + 收藏入口。 */
+/* 所有地点：汇总所有公开攻略地图的地点，检索 + 地图 + 收藏入口。 */
 (() => {
   'use strict';
 
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[ch]));
+  const { esc, $, $$, hasCoord } = window.TravelCore;
+  const { CAT_ORDER, catSlug, pinHtml } = window.TravelCategories;
+  const { amapUrl } = window.TravelData;
 
   const LIB = window.TravelLibrary;
   if (!LIB) {
@@ -14,29 +12,6 @@
     return;
   }
   LIB.migrateLegacy();
-
-  const CAT_ORDER = ['美食', '景点', '住宿', '购物', '玩乐', '交通', '其他'];
-  const CAT_SLUG = {
-    美食: 'food', 景点: 'sight', 住宿: 'stay', 购物: 'shop', 玩乐: 'play', 交通: 'transit', 其他: 'other',
-  };
-  const catSlug = (cat) => CAT_SLUG[cat] || 'other';
-  const ICONS = window.TRAVEL_ICONS || {};
-  const CAT_ICON = {
-    美食: 'maki:restaurant', 景点: 'maki:attraction', 住宿: 'maki:lodging', 购物: 'maki:shop',
-    玩乐: 'maki:amusement-park', 交通: 'maki:rail', 其他: 'maki:marker',
-  };
-
-  function iconBody(name) {
-    return ICONS[name] || ICONS['maki:marker'] || { v: '0 0 15 15', b: '' };
-  }
-
-  function pinHtml(place) {
-    const ic = iconBody(place.icon || CAT_ICON[place.category || '其他']);
-    const slug = place.cat || catSlug(place.category);
-    const num = place.num != null && place.num !== '' ? `<b class="pin-num">${esc(place.num)}</b>` : '';
-    return `<span class="pin pin-${slug}">`
-      + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg>${num}</span>`;
-  }
 
   const state = {
     q: '',
@@ -50,39 +25,18 @@
   };
 
   let map = null;
-  let dialogPlace = null;
   let searchTimer = 0;
-
-  function numOrNull(value) {
-    if (value == null || value === '') return null;
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-  }
-
-  const hasCoord = (place) => Number.isFinite(place.lng) && Number.isFinite(place.lat);
-
-  function amapUrl(place) {
-    if (place.poi_id) {
-      return `https://uri.amap.com/poidetail?poiid=${encodeURIComponent(place.poi_id)}&src=travel-viewer&callnative=1`;
-    }
-    if (hasCoord(place)) {
-      return `https://uri.amap.com/marker?position=${place.lng},${place.lat}`
-        + `&name=${encodeURIComponent(place.name)}&src=travel-viewer&callnative=1`;
-    }
-    return '';
-  }
 
   function sourceTag(title) {
     return `<span class="all-tag">${esc(title)}</span>`;
   }
 
   function collectionTags(cols) {
-    return cols.map((col) => `<span class="all-tag col"><i style="background:${esc(col.color)}"></i>${esc(col.name)}</span>`).join('');
+    return window.TravelCollectionsUI.chips(cols);
   }
 
   function starLabel(count) {
-    if (!count) return '☆';
-    return `★${count > 1 ? `<span class="mark-count">${count}</span>` : ''}`;
+    return window.TravelCollectionsUI.starLabel(count);
   }
 
   function placeRow(place) {
@@ -105,72 +59,14 @@
   }
 
   function popupHtml(place) {
-    const cols = LIB.collectionsOf(place.placeId);
-    const amap = amapUrl(place);
-    const meta = [place.category || '其他', place.subtype, (place.sources || [])[0]?.title].filter(Boolean).map(esc).join(' · ');
-    return `<div class="all-pop">
-      <h3>${esc(place.name)}</h3>
-      <div class="pop-meta">${meta}</div>
-      ${place.address ? `<p class="pop-addr">${esc(place.address)}</p>` : ''}
-      ${place.note ? `<p class="pop-note">${esc(place.note)}</p>` : ''}
-      <div class="pop-cols">${cols.length ? collectionTags(cols) : '<span class="pop-none">还没收藏</span>'}</div>
-      <div class="pop-actions">
-        <button class="primary-btn" type="button" data-act="collect">收藏夹</button>
-        ${amap ? `<a class="tool-btn" href="${esc(amap)}" target="_blank" rel="noopener">高德打开</a>` : ''}
-      </div>
-    </div>`;
+    return window.TravelPopup.place(place, { lib: LIB, action: 'collect', actionLabel: '收藏夹' });
   }
 
   async function loadAll() {
-    const res = await fetch('data/index.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('index.json');
-    const index = await res.json();
-    state.indexMaps = (index.maps || []).filter((m) => !m.private && m.file);
-
-    const byId = new Map();
-    await Promise.all(state.indexMaps.map(async (meta, mi) => {
-      try {
-        const r = await fetch(`data/${meta.file}`, { cache: 'no-cache' });
-        if (!r.ok) return;
-        const doc = await r.json();
-        const title = meta.title || doc.title || meta.city || doc.city || meta.id;
-        (doc.groups || []).forEach((group, gi) => {
-          (group.entries || []).forEach((entry, ei) => {
-            if (!entry || !entry.name) return;
-            const id = LIB.placeId(entry);
-            const source = { id: meta.id, title };
-            const found = byId.get(id);
-            if (found) {
-              if (!found.sources.some((s) => s.id === meta.id)) found.sources.push(source);
-              ['address', 'category', 'subtype', 'note', 'poi_id'].forEach((key) => {
-                if ((found[key] == null || found[key] === '') && entry[key] != null && entry[key] !== '') {
-                  found[key] = entry[key];
-                }
-              });
-              if (!hasCoord(found) && numOrNull(entry.lng) != null && numOrNull(entry.lat) != null) {
-                found.lng = numOrNull(entry.lng);
-                found.lat = numOrNull(entry.lat);
-              }
-              return;
-            }
-            byId.set(id, Object.assign({}, entry, {
-              placeId: id,
-              lng: numOrNull(entry.lng),
-              lat: numOrNull(entry.lat),
-              sources: [source],
-              _ord: [mi, gi, ei],
-            }));
-          });
-        });
-      } catch (err) {
-        console.warn('读取地图失败', meta.id, err);
-      }
-    }));
-
-    state.byId = byId;
-    state.places = [...byId.values()].sort((a, b) => (
-      a._ord[0] - b._ord[0] || a._ord[1] - b._ord[1] || a._ord[2] - b._ord[2]
-    ));
+    const loaded = await window.TravelData.loadAllPlaces();
+    state.indexMaps = loaded.maps;
+    state.byId = loaded.places;
+    state.places = loaded.list;
   }
 
   function filtered() {
@@ -286,37 +182,13 @@
     updateMeta();
   }
 
-  function ensureCollections() {
-    if (!LIB.collections().length) LIB.createCollection(LIB.DEFAULT_NAME || '默认收藏');
-    return LIB.collections();
-  }
-
-  function drawDialog() {
-    const place = dialogPlace;
-    if (!place) return;
-    const cols = ensureCollections();
-    const held = new Set(LIB.collectionsOf(place.placeId).map((c) => c.id));
-    $('#placeCollectionsList').innerHTML = cols.map((col) => `<label class="col-opt">
-      <input type="checkbox" value="${esc(col.id)}"${held.has(col.id) ? ' checked' : ''}>
-      <i style="background:${esc(col.color)}"></i>
-      <span>${esc(col.name)}</span>
-      <b>${(col.poi_ids || []).length}</b>
-    </label>`).join('');
-    $$('#placeCollectionsList input').forEach((input) => {
-      input.addEventListener('change', () => {
-        LIB.setMembership(place, place.sources?.[0]?.id || '', place.city || '', input.value, input.checked);
-        drawDialog();
-        updateRowMarks();
-      });
-    });
-  }
-
   function openDialog(place) {
-    dialogPlace = place;
-    $('#placeCollectionsTitle').textContent = `收藏「${place.name}」`;
-    drawDialog();
-    const dlg = $('#placeCollectionsDialog');
-    if (!dlg.open) dlg.showModal();
+    window.TravelCollectionsUI.openDialog(place, {
+      lib: LIB,
+      sourceMap: place.sources?.[0]?.id || '',
+      city: place.city || '',
+      onChange: () => updateRowMarks(),
+    });
   }
 
   function locate(place) {
@@ -358,43 +230,16 @@
   }
 
   function setupMap() {
-    map = L.map('allMap', {
-      zoomControl: true,
-      attributionControl: true,
-      scrollWheelZoom: false,
-      touchZoom: false,
-      zoomSnap: 0.1,
+    const created = window.TravelMapBase.create('allMap', {
+      center: [35, 105],
+      zoom: 4,
+      geolocate: true,
     });
-    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
-      subdomains: ['1', '2', '3', '4'],
-      maxZoom: 18,
-      attribution: '© 高德地图',
-    }).addTo(map);
-    map.setView([35, 105], 4);
-    window.TravelMapGestures?.attach(map);
-    window.TravelGeo?.attach(map);
-  }
-
-  function setupDialog() {
-    const dlg = $('#placeCollectionsDialog');
-    $('#placeCollectionsClose').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('close', () => { dialogPlace = null; });
-    dlg.addEventListener('click', (ev) => {
-      if (ev.target === dlg) dlg.close();
-    });
-    $('#placeNewCollectionBtn').addEventListener('click', () => {
-      const name = (prompt('新收藏夹名称', '') || '').trim();
-      if (!name || !dialogPlace) return;
-      const col = LIB.createCollection(name);
-      LIB.setMembership(dialogPlace, dialogPlace.sources?.[0]?.id || '', dialogPlace.city || '', col.id, true);
-      drawDialog();
-      updateRowMarks();
-    });
+    map = created ? created.map : null;
   }
 
   async function boot() {
     setupMap();
-    setupDialog();
     try {
       await loadAll();
     } catch (err) {

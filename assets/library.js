@@ -295,15 +295,20 @@
     } catch (e) {
       throw new Error('不是有效的 JSON 文件');
     }
+    validate(data);
+    current = normalize(data);
+    save();
+    return current;
+  }
+
+  function validate(data) {
     if (!data || data.version !== VERSION) {
       throw new Error('文件版本不认识（需要 version: 1）');
     }
     if (!data.places || typeof data.places !== 'object' || !Array.isArray(data.collections)) {
       throw new Error('文件缺少 places 或 collections');
     }
-    current = normalize(data);
-    save();
-    return current;
+    return data;
   }
 
   function migrateLegacy() {
@@ -366,9 +371,9 @@
         if (!file) return;
         try {
           const text = await file.text();
-          let data;
-          try { data = JSON.parse(text); } catch (e) { throw new Error('不是有效的 JSON 文件'); }
-          if (!data || data.version !== VERSION) throw new Error('文件版本不认识（需要 version: 1）');
+          try { validate(JSON.parse(text)); } catch (e) {
+            throw e instanceof SyntaxError ? new Error('不是有效的 JSON 文件') : e;
+          }
           if (!confirm('导入会替换当前浏览器里的全部收藏，确定继续？')) {
             im.value = '';
             return;
@@ -386,6 +391,7 @@
   global.TravelLibrary = {
     KEY,
     VERSION,
+    DEFAULT_NAME,
     get,
     save,
     placeId,

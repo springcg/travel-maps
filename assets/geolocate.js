@@ -3,7 +3,7 @@
   function attach(map, options = {}) {
     const btn = document.querySelector(options.button || '#locateBtn');
     const msg = document.querySelector(options.message || '#geoMsg');
-    if (!btn || !map) return;
+    if (!btn || !map) return null;
 
     let userMarker = null;
     let userCircle = null;
@@ -75,6 +75,8 @@
     }
 
     btn.addEventListener('click', locate);
+
+    return { locate, setUserLocation, message: geoMessage };
   }
 
   window.TravelGeo = { attach };
