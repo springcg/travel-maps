@@ -1,0 +1,22 @@
+{
+  "site_title": "攻略地图库",
+  "repo_url": "https://github.com/springcg/travel-maps",
+  "updated": "2026-12-04",
+  "maps": [
+    {
+      "id": "gz-2026-12-02",
+      "city": "广州",
+      "title": "广州“4天3夜共22家老店”美食合集 一条视频带你吃遍广州！",
+      "date": "2026-12-02",
+      "count": 22,
+      "located": 22,
+      "groups": 10,
+      "pending": 0,
+      "categories": [
+        "美食"
+      ],
+      "file": "maps/gz-2026-12-02.json",
+      "private": false
+    }
+  ]
+}
