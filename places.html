@@ -30,7 +30,11 @@
   <section class="all-list-wrap">
     <div id="allList" class="all-list"></div>
   </section>
-  <div class="all-map-wrap"><div id="allMap"></div></div>
+  <div class="all-map-wrap">
+    <div id="allMap"></div>
+    <button id="locateBtn" class="locate-btn" type="button">定位我</button>
+    <div id="geoMsg" class="geo-msg" hidden></div>
+  </div>
 </main>
 
 <dialog id="placeCollectionsDialog" class="collect-dialog">
@@ -47,6 +51,7 @@
 <script src="assets/library.js?v=3"></script>
 <script src="assets/icons.js?v=1"></script>
 <script src="assets/map-gestures.js?v=1"></script>
-<script src="assets/places.js?v=6"></script>
+<script src="assets/geolocate.js?v=1"></script>
+<script src="assets/places.js?v=7"></script>
 </body>
 </html>

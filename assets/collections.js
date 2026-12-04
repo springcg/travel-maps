@@ -532,6 +532,9 @@
     }).addTo(map);
     map.setView([35, 105], 4);
     window.TravelMapGestures?.attach(map);
+    window.TravelGeo?.attach(map, {
+      onLocate: () => { if (isMobileLayout()) setSheet('peek'); },
+    });
   }
 
   function setupDialog() {
