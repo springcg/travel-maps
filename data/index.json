@@ -2,8 +2,27 @@
   "site_title": "攻略地图库",
   "repo_url": "https://github.com/springcg/travel-maps",
   "site_url": "https://springcg.github.io/travel-maps/",
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "maps": [
+    {
+      "id": "xinan-hike-2026-12-06",
+      "city": "西南",
+      "title": "广州出发 · 桂滇川渝鄂 徒步风光地图",
+      "date": "2026-12-06",
+      "count": 92,
+      "located": 92,
+      "groups": 5,
+      "group_mode": "area",
+      "pending": 0,
+      "categories": [
+        "自然风光",
+        "摄影",
+        "徒步",
+        "人文"
+      ],
+      "file": "maps/xinan-hike-2026-12-06.json",
+      "private": false
+    },
     {
       "id": "transcript-20261204-165420",
       "city": "郑州",

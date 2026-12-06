@@ -4,11 +4,13 @@
 
   const { esc } = global.TravelCore;
 
-  const CAT_ORDER = ['美食', '景点', '住宿', '购物', '玩乐', '交通', '其他'];
+  const CAT_ORDER = ['徒步', '自然风光', '人文', '摄影', '美食', '景点', '住宿', '购物', '玩乐', '交通', '其他'];
   const CAT_SLUG = {
+    徒步: 'hike', 自然风光: 'view', 人文: 'cult', 摄影: 'photo',
     美食: 'food', 景点: 'sight', 住宿: 'stay', 购物: 'shop', 玩乐: 'play', 交通: 'transit', 其他: 'other',
   };
   const CAT_ICON = {
+    徒步: 'maki:campsite', 自然风光: 'maki:park', 人文: 'maki:museum', 摄影: 'maki:attraction',
     美食: 'maki:restaurant', 景点: 'maki:attraction', 住宿: 'maki:lodging', 购物: 'maki:shop',
     玩乐: 'maki:amusement-park', 交通: 'maki:rail', 其他: 'maki:marker',
   };

@@ -2,6 +2,7 @@
   --paper:#f6f2ea; --card:#fffdf8; --ink:#1f2d33; --muted:#6b7280;
   --line:#e6dfd2; --teal:#1f6f6b; --accent:#c96f4a;
   --sight:#0072B2; --food:#C24E00; --stay:#007A5A;
+  --hike:#B4560B; --view:#17794A; --cult:#4B3FB0; --photo:#A3205A;
   --shop:#A34E7E; --play:#9A6400; --transit:#4B5563; --other:#6B7280;
   --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   --sheet-h:0px;
@@ -35,6 +36,11 @@ a{color:var(--teal)}
 h1{font-size:24px;line-height:1.3;margin:0 0 10px;font-weight:750;letter-spacing:-.01em}
 .meta{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);margin-bottom:14px}
 .meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-notice{background:#fff8e6;border-left:4px solid #e0a800;border-radius:8px;
+  padding:8px 10px;font-size:11.5px;line-height:1.55;color:#6b4a00;margin:-4px 0 12px}
+.map-notice b{display:block;margin-bottom:3px;color:#8a5a00}
+.map-notice ul{margin:0;padding-left:16px}
+.map-notice li{margin:2px 0}
 .stats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .chip{background:#f0ece3;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;color:#44525a}
 .chip b{color:var(--ink)}
@@ -54,6 +60,10 @@ h1{font-size:24px;line-height:1.3;margin:0 0 10px;font-weight:750;letter-spacing
   width:18px;height:18px;color:#fff;vertical-align:1px}
 .legend-icon svg{width:11px;height:11px;display:block}
 .legend-sight{border-radius:50%}
+.legend-hike{border-radius:50%}
+.legend-view{border-radius:50%}
+.legend-cult{border-radius:50%}
+.legend-photo{border-radius:50%}
 .legend-food{border-radius:5px}
 .legend-stay{border-radius:50% 50% 50% 3px}
 .legend-shop{border-radius:5px 50% 5px 50%}
@@ -111,6 +121,10 @@ h1{font-size:24px;line-height:1.3;margin:0 0 10px;font-weight:750;letter-spacing
 .pin-wrap{display:flex!important;align-items:center;justify-content:center}
 .pin-glyph{width:17px;height:17px;display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
 .pin-sight{background:var(--sight);border-radius:50%}
+.pin-hike{background:var(--hike);border-radius:50%}
+.pin-view{background:var(--view);border-radius:50%}
+.pin-cult{background:var(--cult);border-radius:50%}
+.pin-photo{background:var(--photo);border-radius:50%}
 .pin-food{background:var(--food);border-radius:9px}
 .pin-stay{background:var(--stay);border-radius:50% 50% 50% 8px}
 .pin-shop{background:var(--shop);border-radius:9px 50% 9px 50%}

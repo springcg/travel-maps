@@ -64,6 +64,7 @@
       link: place.link || '',
       note: place.note || '',
       note_key: noteKey,
+      tags: Array.isArray(place.tags) ? place.tags : [],
       manual: !!place.manual,
       source_label: place.source_label || (place.manual ? '手动添加' : ''),
     };
