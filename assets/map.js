@@ -293,7 +293,7 @@ function setSelectMode(on) {
     const marker = markers[e.id];
     if (!marker) return;
     if (selectMode) marker.unbindPopup();
-    else marker.bindPopup(popupHtml(e), { maxWidth: 320 });
+    else marker.bindPopup(popupHtml(e), { maxWidth: 320, autoPan: false });
   });
   if (selectMode && isMobileLayout()) sheet?.set('half');
   refreshSelectionUI();
@@ -745,13 +745,14 @@ function initMap() {
       iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18],
     });
     const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
-    marker.bindPopup(popupHtml(e), { maxWidth: 320 });
+    marker.bindPopup(popupHtml(e), { maxWidth: 320, autoPan: false });
     marker.on('popupopen', (ev) => {
       openPopupEntry = e;
       const el = ev.popup.getElement();
       const host = el?.querySelector('.note-host');
       if (host && window.PlaceNotes) window.PlaceNotes.mount(host, noteKey(e));
       if (el) renderPopupCollections(e, el);
+      schedulePopupPan(marker);
     });
     marker.on('popupclose', () => {
       if (openPopupEntry && LIB.placeId(openPopupEntry) === LIB.placeId(e)) openPopupEntry = null;
@@ -797,6 +798,34 @@ function drawRouteLayer() {
     : null;
 }
 
+function schedulePopupPan(marker) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!map || !marker || !marker.isPopupOpen()) return;
+    panToPopup(marker);
+  }));
+}
+
+function panToPopup(marker) {
+  const popup = marker.getPopup();
+  const el = popup && popup.getElement();
+  const size = map.getSize();
+  if (!el || !size.y) return;
+  const popupH = el.getBoundingClientRect().height || 0;
+  const markerEl = marker.getElement();
+  const markerRect = markerEl && markerEl.getBoundingClientRect();
+  const popupGap = markerRect
+    ? (markerRect.top + markerRect.height / 2) - el.getBoundingClientRect().bottom
+    : 32;
+  const topPad = 14;
+  const bottomPad = 90;
+  let markerY = popupH + topPad + Math.max(0, popupGap);
+  markerY = Math.max(markerY, size.y * 0.46);
+  markerY = Math.min(markerY, size.y - bottomPad);
+  const point = map.project(marker.getLatLng(), map.getZoom());
+  const center = point.subtract([0, markerY - size.y / 2]);
+  map.panTo(map.unproject(center, map.getZoom()), { animate: true, duration: 0.45 });
+}
+
 function focusSpot(id) {
   const e = allEntries.find((x) => x.id === id);
   if (!e) return;
@@ -805,8 +834,8 @@ function focusSpot(id) {
     return;
   }
   if (map && markers[id]) {
-    map.panTo([e.lat, e.lng], { animate: true, duration: 0.45 });
-    markers[id].openPopup();
+    if (markers[id].isPopupOpen()) schedulePopupPan(markers[id]);
+    else markers[id].openPopup();
   } else {
     banner('地图未加载，无法定位。');
   }
@@ -852,8 +881,7 @@ function focusOn(e) {
   const zoom = map.getZoom();
   const point = map.project(L.latLng(e.lat, e.lng), zoom);
   if (!isMobileLayout()) {
-    map.panTo([e.lat, e.lng], { animate: true, duration: 0.45 });
-    if (markers[e.id]) markers[e.id].openPopup();
+    focusSpot(e.id);
     return;
   }
   if (markers[e.id]) markers[e.id].closePopup();
