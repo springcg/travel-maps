@@ -537,6 +537,19 @@ function renderHeader() {
     }
   }
 
+  const routeEl = $('#routeNotes');
+  if (routeEl) {
+    const routeNotes = Array.isArray(DATA.route_notes) ? DATA.route_notes : [];
+    if (routeNotes.length) {
+      routeEl.innerHTML = '<b>参考主线（约 30–40 天，可截取）</b><ol>'
+        + routeNotes.map((item) => `<li>${esc(item)}</li>`).join('') + '</ol>';
+      routeEl.hidden = false;
+    } else {
+      routeEl.innerHTML = '';
+      routeEl.hidden = true;
+    }
+  }
+
   const s = DATA.stats;
   const groupWord = DATA.group_mode === 'category'
     ? '个类别'
