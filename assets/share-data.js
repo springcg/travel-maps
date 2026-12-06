@@ -11,6 +11,7 @@
       places: Object.keys((data && data.places) || {}).length,
       collections: ((data && data.collections) || []).length,
       routes: ((data && data.routes) || []).length,
+      maps: ((data && data.maps) || []).length,
     };
   }
 
@@ -18,6 +19,7 @@
     return `<span class="chip"><b>${counts.places}</b> 个地点</span>`
       + `<span class="chip"><b>${counts.collections}</b> 个收藏夹</span>`
       + `<span class="chip"><b>${counts.routes}</b> 条路线</span>`
+      + (counts.maps ? `<span class="chip"><b>${counts.maps}</b> 张我的地图</span>` : '')
       + (notes && notes.length ? `<span class="chip"><b>${notes.length}</b> 条备注</span>` : '');
   }
 
@@ -73,6 +75,15 @@
           <button class="primary-btn" type="button" data-role="gen-poster">生成并下载海报</button>
         </div>
         <div class="share-poster" data-role="poster-preview" hidden></div>
+      </section>
+
+      <section class="share-section" data-role="submit-section" hidden>
+        <div class="share-sec-head"><strong>提交到地图库</strong><span>GitHub</span></div>
+        <p class="share-sec-note" data-role="submit-note">下载地图包，打开投稿页，把文件拖进 Issue；维护者合并后这张地图就会出现在地图库。</p>
+        <div class="share-sec-actions">
+          <button class="primary-btn" type="button" data-role="download-pack">下载地图包并打开投稿页</button>
+          <a class="tool-btn" data-role="open-issue" target="_blank" rel="noopener">只打开投稿页</a>
+        </div>
       </section>
 
       <section class="share-section" data-role="html-section">
@@ -183,6 +194,20 @@
         alert('生成海报失败：' + err.message);
       }
     });
+    dlg.querySelector('[data-role="download-pack"]').addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const opts = dlg._opts || {};
+      if (!opts.submitBuild) return;
+      const issueWin = opts.issueUrl ? window.open(opts.issueUrl, '_blank') : null;
+      try {
+        const result = await runButton(btn, '打包中…', () => opts.submitBuild());
+        btn.textContent = '重新下载';
+        if (global.TravelShareLink) global.TravelShareLink.toast(`已下载 ${result.filename || '地图包'}，拖进投稿页即可`);
+      } catch (err) {
+        if (issueWin) issueWin.close();
+        alert('生成地图包失败：' + err.message);
+      }
+    });
     return dlg;
   }
 
@@ -239,6 +264,23 @@
     } else {
       posterBtn.hidden = true;
       if (o.posterDisabled) posterNote.textContent = o.posterDisabled;
+    }
+    const submitSection = dlg.querySelector('[data-role="submit-section"]');
+    const submitBtn = dlg.querySelector('[data-role="download-pack"]');
+    const submitNote = dlg.querySelector('[data-role="submit-note"]');
+    const issueLink = dlg.querySelector('[data-role="open-issue"]');
+    submitSection.hidden = !(o.submitBuild || o.submitDisabled);
+    if (o.submitBuild) {
+      submitBtn.hidden = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = '下载地图包并打开投稿页';
+      issueLink.hidden = !o.issueUrl;
+      issueLink.href = o.issueUrl || '#';
+      submitNote.textContent = o.submitNote || '下载地图包，打开投稿页，把文件拖进 Issue；维护者合并后这张地图就会出现在地图库。';
+    } else {
+      submitBtn.hidden = true;
+      issueLink.hidden = true;
+      if (o.submitDisabled) submitNote.textContent = o.submitDisabled;
     }
     dlg.showModal();
   }

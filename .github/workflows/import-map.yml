@@ -1,0 +1,75 @@
+name: 导入地图投稿
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: map-submission-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  import:
+    if: >
+      github.event.issue.state == 'open' &&
+      (startsWith(github.event.issue.title, '[地图投稿]') ||
+       contains(github.event.issue.labels.*.name, 'map-submission'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 解析 Issue 附件
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: node .github/scripts/import-map.mjs
+
+      - name: 提交分支并创建 PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_ACTION: ${{ github.event.action }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ ! -f .map-import-result.json ]; then
+            if [ "$ISSUE_ACTION" = "opened" ]; then
+              gh issue comment "$ISSUE_NUMBER" --body "没有在 Issue 里找到地图包附件。请把查看器导出的 .json 文件拖进正文后保存，我会再试一次。"
+            fi
+            exit 0
+          fi
+
+          TITLE=$(node -e "process.stdout.write(require('./.map-import-result.json').title)")
+          ID=$(node -e "process.stdout.write(require('./.map-import-result.json').id)")
+          BRANCH="map-submission/issue-${ISSUE_NUMBER}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add data/maps data/index.json
+          if git diff --cached --quiet; then
+            echo "地图内容没有变化，跳过提交。"
+            exit 0
+          fi
+          git commit -m "导入地图投稿：${TITLE} (#${ISSUE_NUMBER})"
+          git push origin "$BRANCH" --force
+
+          PR_URL=$(gh pr list --head "$BRANCH" --json url --jq '.[0].url')
+          if [ -z "$PR_URL" ]; then
+            if ! PR_URL=$(gh pr create \
+              --base "$DEFAULT_BRANCH" \
+              --head "$BRANCH" \
+              --title "导入地图投稿：${TITLE}" \
+              --body "来自 Issue #${ISSUE_NUMBER} 的自动导入（${ID}）。合并后地图会出现在地图库。"); then
+              COMPARE="https://github.com/${GITHUB_REPOSITORY}/compare/${DEFAULT_BRANCH}...${BRANCH}?expand=1"
+              gh issue comment "$ISSUE_NUMBER" --body "地图包已校验并推送到分支 ${BRANCH}，但自动创建 PR 失败（可能需要在仓库设置里允许 Actions 创建 PR）。请手动打开：${COMPARE}"
+              exit 0
+            fi
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body "地图包已校验并生成 PR：${PR_URL}"

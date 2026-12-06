@@ -81,6 +81,7 @@
     const outGroups = [];
     const pending = [];
     const seen = new Set();
+    const acceptedPlaces = [];
     const categoryCounts = {};
     let total = 0;
     let located = 0;
@@ -93,7 +94,10 @@
         if (!place) return;
         const key = place.placeId || place.poi_id || `name:${place.name || ''}`;
         if (seen.has(key)) return;
+        if (global.TravelCore && global.TravelCore.samePlace
+            && acceptedPlaces.some((item) => global.TravelCore.samePlace(item, place))) return;
         seen.add(key);
+        acceptedPlaces.push(place);
         total += 1;
         const entry = entryFrom(place, total);
         categoryCounts[entry.category] = (categoryCounts[entry.category] || 0) + 1;

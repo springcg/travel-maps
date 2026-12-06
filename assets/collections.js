@@ -82,7 +82,7 @@
   function matchesQuery(place) {
     const q = state.q.trim().toLowerCase();
     if (!q) return true;
-    const cols = LIB.collectionsOf(place.placeId).map((col) => col.name).join(' ');
+    const cols = LIB.collectionsOf(place).map((col) => col.name).join(' ');
     return [place.name, place.category, place.subtype, place.address, cols]
       .filter(Boolean).join(' ').toLowerCase().includes(q);
   }
@@ -120,7 +120,7 @@
 
   function collectionRow(place, current, options) {
     const opts = options || {};
-    const others = LIB.collectionsOf(place.placeId)
+    const others = LIB.collectionsOf(place)
       .filter((col) => col.id !== current.id && !LIB.isDefaultCollection(col));
     const stored = LIB.get().places[place.placeId];
     const imported = place.imported || (stored && stored.imported);
@@ -170,13 +170,13 @@
     const wrap = $('#groups');
     const cols = visibleCollections();
     if (!allCollectedIds().length) {
-      wrap.innerHTML = '<div class="col-empty">还没有收藏地点。<br><span>在任意攻略地图点 ★，或从“所有地点”里收藏，就会出现在这里。</span><a class="primary-btn" href="places.html">去所有地点看看</a></div>';
+      wrap.innerHTML = '<div class="col-empty">还没有收藏地点。<br><span>在任意攻略地图点 ★，或从“所有地点”里收藏，就会出现在这里。</span><a class="primary-btn" href="places.html?from=collections">去所有地点看看</a></div>';
       return;
     }
     if (!cols.length) {
       wrap.innerHTML = LIB.collections().length
         ? '<div class="col-empty">没有选中的收藏夹。<br><button class="pl-btn" type="button" id="colShowAll">显示全部收藏夹</button></div>'
-        : '<div class="col-empty">还没有收藏夹。<br><span>在任意攻略地图点 ★，或从“所有地点”里收藏，就会出现在这里。</span><a class="primary-btn" href="places.html">去所有地点看看</a></div>';
+        : '<div class="col-empty">还没有收藏夹。<br><span>在任意攻略地图点 ★，或从“所有地点”里收藏，就会出现在这里。</span><a class="primary-btn" href="places.html?from=collections">去所有地点看看</a></div>';
       const showAll = $('#colShowAll');
       if (showAll) showAll.addEventListener('click', () => {
         state.active = null;

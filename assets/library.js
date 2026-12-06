@@ -19,7 +19,62 @@
   }
 
   function emptyLibrary() {
-    return { version: VERSION, places: {}, collections: [], routes: [] };
+    return { version: VERSION, places: {}, collections: [], routes: [], maps: [] };
+  }
+
+  const CORE = global.TravelCore || {};
+
+  function placeMatches(a, b) {
+    return !!(CORE.samePlace && CORE.samePlace(a, b));
+  }
+
+  function mergeStoredPlace(target, source) {
+    if (CORE.mergePlaceData) CORE.mergePlaceData(target, source);
+  }
+
+  /* 旧数据里同一地点可能同时以 POI id 和名字存在：合并并重写收藏夹/路线/地图里的引用。 */
+  function dedupeStoredPlaces(lib) {
+    const kept = [];
+    const remap = new Map();
+    Object.keys(lib.places).forEach((id) => {
+      const place = Object.assign({ placeId: id }, lib.places[id]);
+      const found = kept.find((item) => placeMatches(item.place, place));
+      if (!found) {
+        kept.push({ id, place: lib.places[id] });
+        return;
+      }
+      remap.set(id, found.id);
+      mergeStoredPlace(found.place, place);
+      delete lib.places[id];
+    });
+    if (!remap.size) return;
+    const mapId = (id) => remap.get(id) || id;
+    lib.collections.forEach((col) => {
+      col.poi_ids = [...new Set(col.poi_ids.map(mapId))];
+    });
+    const fixEntries = (entries) => {
+      const out = [];
+      const byId = new Map();
+      (entries || []).forEach((entry) => {
+        entry.placeId = mapId(entry.placeId);
+        const seen = byId.get(entry.placeId);
+        if (seen) {
+          mergeStoredPlace(seen, entry);
+          return;
+        }
+        byId.set(entry.placeId, entry);
+        out.push(entry);
+      });
+      return out;
+    };
+    lib.routes.forEach((route) => {
+      route.entries = fixEntries(route.entries);
+      const ids = new Set(route.entries.map((entry) => entry.placeId));
+      route.order = [...new Set(route.order.map(mapId).filter((id) => ids.has(id)))];
+    });
+    lib.maps.forEach((map) => {
+      map.entries = fixEntries(map.entries);
+    });
   }
 
   function normalizeLegacyRoute(route, ids) {
@@ -47,6 +102,7 @@
       lng: num(entry.lng),
       lat: num(entry.lat),
       category: String(entry.category || '其他'),
+      subtype: String(entry.subtype || ''),
       address: String(entry.address || entry.adname || ''),
       note: String(entry.note || ''),
       poi_id: String(entry.poi_id || ''),
@@ -66,11 +122,14 @@
       if (seenRoutes.has(id)) id = uid();
       seenRoutes.add(id);
       const entries = [];
-      const seen = new Set();
       (Array.isArray(r.entries) ? r.entries : []).forEach((e) => {
         const entry = normalizeRouteEntry(e);
-        if (!entry || seen.has(entry.placeId)) return;
-        seen.add(entry.placeId);
+        if (!entry) return;
+        const twin = entries.find((existing) => existing.placeId === entry.placeId || placeMatches(existing, entry));
+        if (twin) {
+          mergeStoredPlace(twin, entry);
+          return;
+        }
         entries.push(entry);
       });
       const entryIds = new Set(entries.map((e) => e.placeId));
@@ -87,6 +146,40 @@
         entries,
         order,
         imported: !!r.imported,
+      });
+    });
+    return out;
+  }
+
+  function normalizeLocalMaps(raw) {
+    const out = [];
+    const seenMaps = new Set();
+    (Array.isArray(raw) ? raw : []).forEach((m, index) => {
+      if (!m || typeof m !== 'object') return;
+      let id = String(m.id || uid());
+      if (seenMaps.has(id)) id = uid();
+      seenMaps.add(id);
+      const entries = [];
+      (Array.isArray(m.entries) ? m.entries : []).forEach((e) => {
+        const entry = normalizeRouteEntry(e);
+        if (!entry) return;
+        const twin = entries.find((existing) => existing.placeId === entry.placeId || placeMatches(existing, entry));
+        if (twin) {
+          mergeStoredPlace(twin, entry);
+          return;
+        }
+        entries.push(entry);
+      });
+      out.push({
+        id,
+        name: String(m.name || '未命名地图'),
+        color: /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : COLORS[index % COLORS.length],
+        created_at: String(m.created_at || ''),
+        updated_at: String(m.updated_at || m.created_at || ''),
+        source_collection: String(m.source_collection || ''),
+        source_route: String(m.source_route || ''),
+        entries,
+        imported: !!m.imported,
       });
     });
     return out;
@@ -129,6 +222,8 @@
       lib.collections.push(col);
     });
     lib.routes = normalizeRoutes(data.routes);
+    lib.maps = normalizeLocalMaps(data.maps);
+    dedupeStoredPlaces(lib);
     if (data.version !== VERSION) return emptyLibrary();
     return lib;
   }
@@ -234,7 +329,7 @@
   }
 
   function collectionsOf(entryOrId) {
-    const id = typeof entryOrId === 'string' ? entryOrId : placeId(entryOrId);
+    const id = resolvePlaceId(entryOrId);
     return current.collections.filter((c) => c.poi_ids.includes(id));
   }
 
@@ -246,8 +341,25 @@
     return collectionsOf(entry).length > 0;
   }
 
+  function canonicalPlaceId(entry) {
+    if (!entry) return '';
+    const direct = placeId(entry);
+    if (current.places[direct]) return direct;
+    const twin = Object.keys(current.places).find((id) => placeMatches(current.places[id], entry));
+    return twin || direct;
+  }
+
+  function resolvePlaceId(value) {
+    if (typeof value !== 'string') return canonicalPlaceId(value);
+    if (current.places[value]) return value;
+    const byPoi = Object.keys(current.places).find((id) => current.places[id].poi_id === value);
+    if (byPoi) return byPoi;
+    if (value.indexOf('name:') === 0) return canonicalPlaceId({ name: value.slice(5) });
+    return value;
+  }
+
   function upsert(entry, sourceMap, city) {
-    const id = placeId(entry);
+    const id = canonicalPlaceId(entry);
     const prev = current.places[id] || {};
     const name = entry.name || entry.display_name || entry.original_name || prev.name || id;
     current.places[id] = {
@@ -300,6 +412,7 @@
   }
 
   function addToCollection(ids, collectionId, newName) {
+    ids = (Array.isArray(ids) ? ids : []).map(resolvePlaceId);
     let col = null;
     if (collectionId === 'new') {
       const name = String(newName || '').trim();
@@ -375,7 +488,7 @@
   function setMembership(entry, sourceMap, city, collectionId, on) {
     const col = collection(collectionId);
     if (!col) throw new Error('收藏夹不存在');
-    const id = typeof entry === 'string' ? entry : placeId(entry);
+    const id = resolvePlaceId(entry);
     if (on) upsert(entry, sourceMap, city);
     const i = col.poi_ids.indexOf(id);
     if (on && i === -1) col.poi_ids.push(id);
@@ -400,6 +513,7 @@
       lng: num(place.lng),
       lat: num(place.lat),
       category: String(place.category || '其他'),
+      subtype: String(place.subtype || ''),
       address: String(place.address || place.adname || ''),
       note: String(place.note || ''),
       poi_id: String(place.poi_id || ''),
@@ -501,11 +615,14 @@
   function addRoutePlaces(routeId, places) {
     const r = route(routeId);
     if (!r) throw new Error('路线不存在');
-    const seen = new Set(r.entries.map((e) => e.placeId));
     (Array.isArray(places) ? places : []).forEach((place) => {
       const entry = snapshotPlace(place, place && place.placeId);
-      if (!entry || seen.has(entry.placeId)) return;
-      seen.add(entry.placeId);
+      if (!entry) return;
+      const twin = r.entries.find((existing) => existing.placeId === entry.placeId || placeMatches(existing, entry));
+      if (twin) {
+        mergeStoredPlace(twin, entry);
+        return;
+      }
       r.entries.push(entry);
     });
     touchRoute(r);
@@ -521,7 +638,11 @@
       : place;
     const entry = snapshotPlace(raw, raw && raw.placeId);
     if (!entry) return r;
-    if (r.entries.some((e) => e.placeId === entry.placeId)) return r;
+    const twin = r.entries.find((e) => e.placeId === entry.placeId || placeMatches(e, entry));
+    if (twin) {
+      mergeStoredPlace(twin, entry);
+      return r;
+    }
     const at = Math.max(0, Math.min(r.entries.length, Number.isInteger(index) ? index : r.entries.length));
     r.entries.splice(at, 0, entry);
     touchRoute(r);
@@ -607,6 +728,94 @@
     return r;
   }
 
+  function localMaps() {
+    return current.maps;
+  }
+
+  function localMap(id) {
+    return current.maps.find((m) => m.id === id) || null;
+  }
+
+  function touchLocalMap(m) {
+    m.updated_at = new Date().toISOString();
+  }
+
+  function createLocalMap(name, opts) {
+    const trimmed = String(name || '').trim();
+    if (!trimmed) throw new Error('地图名称不能为空');
+    const o = opts || {};
+    const entries = [];
+    (Array.isArray(o.entries) ? o.entries : []).forEach((place) => {
+      const entry = snapshotPlace(place, place && place.placeId);
+      if (!entry) return;
+      const twin = entries.find((existing) => existing.placeId === entry.placeId || placeMatches(existing, entry));
+      if (twin) {
+        mergeStoredPlace(twin, entry);
+        return;
+      }
+      entries.push(entry);
+    });
+    const m = {
+      id: `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+      name: trimmed,
+      color: /^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : COLORS[current.maps.length % COLORS.length],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      source_collection: String(o.collectionId || ''),
+      source_route: String(o.routeId || ''),
+      entries,
+    };
+    current.maps.unshift(m);
+    save();
+    return m;
+  }
+
+  function renameLocalMap(id, name) {
+    const m = localMap(id);
+    if (!m) throw new Error('地图不存在');
+    const trimmed = String(name || '').trim();
+    if (!trimmed) throw new Error('地图名称不能为空');
+    m.name = trimmed;
+    touchLocalMap(m);
+    save();
+    return m;
+  }
+
+  function deleteLocalMap(id) {
+    const index = current.maps.findIndex((m) => m.id === id);
+    if (index === -1) throw new Error('地图不存在');
+    const [m] = current.maps.splice(index, 1);
+    save();
+    return m;
+  }
+
+  function addLocalMapPlaces(id, places) {
+    const m = localMap(id);
+    if (!m) throw new Error('地图不存在');
+    (Array.isArray(places) ? places : []).forEach((place) => {
+      const entry = snapshotPlace(place, place && place.placeId);
+      if (!entry) return;
+      const twin = m.entries.find((existing) => existing.placeId === entry.placeId || placeMatches(existing, entry));
+      if (twin) {
+        mergeStoredPlace(twin, entry);
+        return;
+      }
+      m.entries.push(entry);
+    });
+    touchLocalMap(m);
+    save();
+    return m;
+  }
+
+  function removeLocalMapPlace(id, placeIdValue) {
+    const m = localMap(id);
+    if (!m) throw new Error('地图不存在');
+    m.entries = m.entries.filter((e) => e.placeId !== placeIdValue);
+    touchLocalMap(m);
+    save();
+    return m;
+  }
+
   function addManualPlace(fields, collectionId) {
     const f = fields || {};
     const name = String(f.name || '').trim();
@@ -636,7 +845,7 @@
   }
 
   function removeEverywhere(entryOrId) {
-    const id = typeof entryOrId === 'string' ? entryOrId : placeId(entryOrId);
+    const id = resolvePlaceId(entryOrId);
     let removed = 0;
     current.collections.forEach((c) => {
       const i = c.poi_ids.indexOf(id);
@@ -651,6 +860,7 @@
   }
 
   function removeFromCollections(id, collectionIds) {
+    id = resolvePlaceId(id);
     const cols = collectionIds && collectionIds.length
       ? current.collections.filter((c) => collectionIds.includes(c.id))
       : current.collections;
@@ -771,7 +981,8 @@
     summary.innerHTML =
       `<span class="chip"><b>${current.collections.length}</b> 个收藏夹</span>`
       + `<span class="chip"><b>${totalCollected()}</b> 个地点</span>`
-      + (current.routes.length ? `<span class="chip"><b>${current.routes.length}</b> 条路线</span>` : '');
+      + (current.routes.length ? `<span class="chip"><b>${current.routes.length}</b> 条路线</span>` : '')
+      + (current.maps.length ? `<span class="chip"><b>${current.maps.length}</b> 张我的地图</span>` : '');
     hint.textContent = '';
     dlg._notes = [];
     dlg._notesReady = null;
@@ -813,6 +1024,10 @@
     lib.routes.forEach((route) => {
       route.imported = true;
       route.entries.forEach((entry) => { entry.imported = true; });
+    });
+    lib.maps.forEach((map) => {
+      map.imported = true;
+      map.entries.forEach((entry) => { entry.imported = true; });
     });
   }
 
@@ -861,6 +1076,21 @@
         if (!target.order.includes(id)) target.order.push(id);
       });
       touchRoute(target);
+    });
+
+    incoming.maps.forEach((source) => {
+      const target = lib.maps.find((map) => map.id === source.id);
+      if (!target) {
+        lib.maps.push(Object.assign({}, source, { imported: true }));
+        return;
+      }
+      const seen = new Set(target.entries.map((entry) => entry.placeId));
+      source.entries.forEach((entry) => {
+        if (seen.has(entry.placeId)) return;
+        seen.add(entry.placeId);
+        target.entries.push(entry);
+      });
+      touchLocalMap(target);
     });
   }
 
@@ -970,6 +1200,13 @@
     moveRoutePlaceTo,
     removeRoutePlace,
     moveRoutePlace,
+    localMaps,
+    localMap,
+    createLocalMap,
+    renameLocalMap,
+    deleteLocalMap,
+    addLocalMapPlaces,
+    removeLocalMapPlace,
     addManualPlace,
     removeEverywhere,
     removeFromCollections,

@@ -34,7 +34,7 @@
 
   function tileBody(name, color, metaHtml, note, tag) {
     return `<div class="map-body">
-      <h2><i class="tile-dot" style="background:${esc(color)}" aria-hidden="true"></i>${esc(name)}${tag ? '<span class="import-tag">来自导入</span>' : ''}</h2>
+      <h2><i class="tile-dot" style="background:${esc(color)}" aria-hidden="true"></i>${esc(name)}${tag ? `<span class="${tag === '我的地图' ? 'local-tag' : 'import-tag'}">${esc(tag)}</span>` : ''}</h2>
       <div class="map-meta">${metaHtml}</div>
       <div class="library-note">${esc(note)}</div>
     </div>`;
@@ -62,7 +62,7 @@
       const note = samples || (ids.length ? '收藏夹里的地点' : '空收藏夹，去地图里点 ☆');
       return `<a class="map-tile" href="collections.html?cols=${encodeURIComponent(c.id)}" title="${esc(note)}">
         ${staticPreview('收藏夹', `${ids.length} 个地点`, libraryEntries(ids), null, ids.length ? '暂无坐标' : '还没有地点')}
-        ${tileBody(c.name, c.color, `<span><b>${ids.length}</b> 个地点</span>`, note, c.imported)}
+        ${tileBody(c.name, c.color, `<span><b>${ids.length}</b> 个地点</span>`, note, c.imported ? '来自导入' : '')}
       </a>`;
     }).join('');
 
@@ -85,14 +85,25 @@
     if (metaEl) metaEl.textContent = `${routes.length} 条路线`;
     setTabCount('routes', routes.length);
 
-    const createHint = routes.length
-      ? '把收藏地点排成一条行程'
-      : '先建一条，再加收藏地点';
-    root.innerHTML = `<button class="route-create-tile" type="button" id="newRouteTile">
-      <span class="route-create-plus" aria-hidden="true">＋</span>
-      <strong>新建路线</strong>
-      <span class="route-create-hint">${createHint}</span>
-    </button>` + routes.map((r) => {
+    const seen = new Set();
+    const allEntries = [];
+    routes.forEach((r) => {
+      (Array.isArray(r.entries) ? r.entries : []).forEach((entry) => {
+        const normalized = Preview.normalizeEntry(entry);
+        if (!normalized) return;
+        const key = normalized.placeId || normalized.id || normalized.name;
+        if (seen.has(key)) return;
+        seen.add(key);
+        allEntries.push(normalized);
+      });
+    });
+    const allNote = routes.length ? '所有路线里的地点' : '先建一条路线';
+    const allCard = `<a class="map-tile" href="routes.html" title="${esc(allNote)}">
+      ${staticPreview('路线', `${routes.length} 条路线`, allEntries, null, allEntries.length ? '暂无坐标' : '还没有地点')}
+      ${tileBody('全部路线', '#1f6f6b', `<span><b>${routes.length}</b> 条路线</span><span><b>${allEntries.length}</b> 个地点</span>`, allNote)}
+    </a>`;
+
+    root.innerHTML = allCard + routes.map((r) => {
       const all = Array.isArray(r.entries) ? r.entries : [];
       const entries = all.map((entry) => Preview.normalizeEntry(entry)).filter(Boolean);
       const order = Array.isArray(r.order) ? r.order : all.map((entry) => entry.placeId || entry.id).filter(Boolean);
@@ -105,25 +116,148 @@
       const meta = `<span><b>${all.length}</b> 个地点</span>${order.length ? `<span>已串 ${order.length}</span>` : ''}${date ? `<span>更新于 ${esc(date)}</span>` : ''}`;
       return `<a class="map-tile" href="routes.html?route=${encodeURIComponent(r.id)}" title="${esc(note)}">
         ${staticPreview('路线', `${order.length}/${all.length} 已串`, entries, { routeOrder: order, routeColor: color }, all.length ? '暂无坐标' : '还没有地点')}
-        ${tileBody(r.name, color, meta, note, r.imported)}
+        ${tileBody(r.name, color, meta, note, r.imported ? '来自导入' : '')}
       </a>`;
     }).join('');
-
-    root.querySelector('#newRouteTile')?.addEventListener('click', () => {
-      const name = (prompt('路线名称，如 广州一日', '') || '').trim();
-      if (!name) return;
-      try {
-        const route = TravelLibrary.createRoute(name);
-        location.href = `routes.html?route=${encodeURIComponent(route.id)}`;
-      } catch (err) {
-        alert(err.message);
-      }
-    });
   }
 
   function renderLibrary() {
     renderCollectionCards();
     renderRouteCards();
+    renderMapCards();
+  }
+
+  let mapCardsState = null;
+
+  function localMapEntries(map) {
+    return (Array.isArray(map.entries) ? map.entries : [])
+      .map((entry) => Preview.normalizeEntry({ ...entry, placeId: entry.placeId || entry.poi_id }))
+      .filter(Boolean);
+  }
+
+  function localMapCard(map) {
+    const all = Array.isArray(map.entries) ? map.entries : [];
+    const entries = localMapEntries(map);
+    const date = shortDate(map.updated_at || map.created_at);
+    const names = all.map((entry) => entry.name).filter(Boolean);
+    const note = names.length
+      ? (names.length === 1 ? names[0] : `${names[0]} → ${names[names.length - 1]}`)
+      : '空白地图，点开继续添加地点';
+    const meta = `<span><b>${all.length}</b> 个地点</span>${date ? `<span>更新于 ${esc(date)}</span>` : ''}`;
+    return `<a class="map-tile" href="map.html?id=${encodeURIComponent('local:' + map.id)}" title="${esc(note)}">
+      ${staticPreview('我的地图', `${all.length} 个地点`, entries, null, all.length ? '暂无坐标' : '还没有地点')}
+      ${tileBody(map.name, map.color, meta, note, '我的地图')}
+    </a>`;
+  }
+
+  function renderMapCards() {
+    const grid = document.getElementById('cards');
+    if (!grid || !window.TravelLibrary) return;
+    const localHtml = TravelLibrary.localMaps().map(localMapCard).join('');
+    if (!mapCardsState) {
+      if (localHtml) grid.innerHTML = localHtml;
+      return;
+    }
+    grid.innerHTML = mapCardsState.head + localHtml + mapCardsState.online;
+  }
+
+  function collectionEntries(col) {
+    return (col.poi_ids || [])
+      .map((id) => TravelLibrary.get().places[id])
+      .filter(Boolean);
+  }
+
+  function newMapOptions() {
+    const parts = ['<option value="">空白地图</option>'];
+    const cols = TravelLibrary.collections();
+    if (cols.length) {
+      parts.push('<optgroup label="从收藏夹开始">');
+      cols.forEach((col) => {
+        const count = (col.poi_ids || []).length;
+        const name = TravelLibrary.isDefaultCollection(col) ? '全部收藏' : col.name;
+        parts.push(`<option value="col:${esc(col.id)}"${count ? '' : ' disabled'}>收藏夹 · ${esc(name)}（${count}）</option>`);
+      });
+      parts.push('</optgroup>');
+    }
+    const routes = TravelLibrary.routes();
+    if (routes.length) {
+      parts.push('<optgroup label="从路线开始">');
+      routes.forEach((route) => {
+        const count = route.entries.length;
+        parts.push(`<option value="route:${esc(route.id)}"${count ? '' : ' disabled'}>路线 · ${esc(route.name)}（${count}）</option>`);
+      });
+      parts.push('</optgroup>');
+    }
+    return parts.join('');
+  }
+
+  function ensureNewMapDialog() {
+    let dlg = document.getElementById('newMapDialog');
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.id = 'newMapDialog';
+    dlg.className = 'collect-dialog new-map-dialog';
+    dlg.innerHTML = `
+      <h3>新建地图</h3>
+      <p class="dialog-hint">地图是一组地点。可以先从收藏夹或路线拿底稿，之后在地图里继续加减地点。</p>
+      <label class="new-map-label" for="newMapName">地图名称</label>
+      <input id="newMapName" class="new-map-input" type="text" maxlength="60" placeholder="如：广州两日" autocomplete="off">
+      <label class="new-map-label" for="newMapSource">底稿</label>
+      <select id="newMapSource" class="new-map-select"></select>
+      <div class="dialog-actions">
+        <button class="tool-btn" type="button" data-role="cancel">取消</button>
+        <button class="primary-btn" type="button" data-role="confirm">创建</button>
+      </div>`;
+    document.body.appendChild(dlg);
+    dlg.querySelector('[data-role="cancel"]').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+    dlg.querySelector('[data-role="confirm"]').addEventListener('click', () => {
+      const nameInput = dlg.querySelector('#newMapName');
+      const name = nameInput.value.trim();
+      if (!name) {
+        nameInput.focus();
+        return;
+      }
+      const source = dlg.querySelector('#newMapSource').value;
+      const opts = {};
+      let entries = [];
+      if (source.startsWith('col:')) {
+        const col = TravelLibrary.collection(source.slice(4));
+        if (col) {
+          entries = collectionEntries(col);
+          opts.collectionId = col.id;
+        }
+      } else if (source.startsWith('route:')) {
+        const route = TravelLibrary.route(source.slice(6));
+        if (route) {
+          entries = route.entries;
+          opts.routeId = route.id;
+        }
+      }
+      try {
+        const map = TravelLibrary.createLocalMap(name, { ...opts, entries });
+        dlg.close();
+        location.href = `map.html?id=${encodeURIComponent('local:' + map.id)}`;
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+    dlg.querySelector('#newMapName').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        dlg.querySelector('[data-role="confirm"]').click();
+      }
+    });
+    return dlg;
+  }
+
+  function openNewMapDialog() {
+    const dlg = ensureNewMapDialog();
+    dlg.querySelector('#newMapSource').innerHTML = newMapOptions();
+    const nameInput = dlg.querySelector('#newMapName');
+    nameInput.value = '';
+    dlg.showModal();
+    nameInput.focus();
   }
 
   const TAB_IDS = ['maps', 'collections', 'routes'];
@@ -154,6 +288,8 @@
     document.querySelectorAll('.library-panel').forEach((panel) => {
       panel.hidden = panel.id !== tab;
     });
+    const browseAll = document.querySelector('.place-search-all');
+    if (browseAll) browseAll.href = tab === 'maps' ? 'places.html' : `places.html?from=${tab}`;
     if (push) {
       const url = new URL(location.href);
       if (tab === 'maps') url.searchParams.delete('tab');
@@ -215,8 +351,8 @@
       results.innerHTML = shown.map((place) => {
         const source = (place.sources && place.sources[0]) || {};
         const href = source.id
-          ? `map.html?id=${encodeURIComponent(source.id)}&q=${encodeURIComponent(place.name)}`
-          : 'places.html';
+          ? `map.html?id=${encodeURIComponent(source.id)}&q=${encodeURIComponent(place.name)}&from=${activeTab}`
+          : `places.html?from=${activeTab}`;
         const meta = [place.city, place.category, source.title].filter(Boolean).map(esc).join(' · ');
         return `<a class="place-result" href="${href}">
           <span class="place-result-main">
@@ -271,6 +407,27 @@
     if (window.TravelShare) TravelShare.bind('#shareDataBtn', {});
     renderLibrary();
 
+    const newMapBtn = document.getElementById('newMapBtn');
+    if (newMapBtn && !newMapBtn.dataset.bound) {
+      newMapBtn.dataset.bound = '1';
+      newMapBtn.addEventListener('click', openNewMapDialog);
+    }
+
+    const newRouteBtn = document.getElementById('newRouteLibBtn');
+    if (newRouteBtn && !newRouteBtn.dataset.bound) {
+      newRouteBtn.dataset.bound = '1';
+      newRouteBtn.addEventListener('click', () => {
+        const name = (prompt('路线名称，如 广州一日', '') || '').trim();
+        if (!name) return;
+        try {
+          const route = TravelLibrary.createRoute(name);
+          location.href = `routes.html?route=${encodeURIComponent(route.id)}`;
+        } catch (e) {
+          alert(e.message);
+        }
+      });
+    }
+
     const newBtn = document.getElementById('newCollectionBtn');
     if (newBtn && !newBtn.dataset.bound) {
       newBtn.dataset.bound = '1';
@@ -287,7 +444,10 @@
     }
 
     window.addEventListener('storage', (ev) => {
-      if (ev.key === TravelLibrary.KEY) renderLibrary();
+      if (ev.key === TravelLibrary.KEY) {
+        renderLibrary();
+        renderMapCards();
+      }
     });
   }
 
@@ -339,14 +499,11 @@
 
     const allHost = hosts.get('__all__');
     if (allHost) {
-      const entries = [];
-      const seen = new Set();
-      docs.forEach((doc) => mapEntries(doc).forEach((entry) => {
-        const key = entry.poi_id || entry.name;
-        if (seen.has(key)) return;
-        seen.add(key);
-        entries.push(entry);
-      }));
+      const raw = [];
+      docs.forEach((doc) => mapEntries(doc).forEach((entry) => raw.push(entry)));
+      const entries = window.TravelCore && TravelCore.dedupePlaces
+        ? TravelCore.dedupePlaces(raw)
+        : raw;
       const countEl = document.querySelector('[data-all-count]');
       if (countEl) countEl.textContent = entries.length;
       const layers = Preview.layers(entries, {});
@@ -365,13 +522,23 @@
     const empty = document.getElementById('empty');
     const foot = document.getElementById('gFoot');
 
+    const localMaps = window.TravelLibrary ? TravelLibrary.localMaps() : [];
     let data;
     try {
       const res = await fetch('data/index.json', { cache: 'no-cache' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       data = await res.json();
     } catch (err) {
-      grid.innerHTML = `<div class="empty">地图库加载失败：${esc(err.message)}。请确认 data/index.json 存在。</div>`;
+      if (localMaps.length) {
+        mapCardsState = {
+          head: '',
+          online: `<div class="empty" style="grid-column:1/-1">在线地图库加载失败：${esc(err.message)}。我的地图仍可查看。</div>`,
+        };
+        renderMapCards();
+        setTabCount('maps', localMaps.length);
+      } else {
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1">地图库加载失败：${esc(err.message)}。请确认 data/index.json 存在。</div>`;
+      }
       meta.textContent = '';
       return;
     }
@@ -381,10 +548,10 @@
     document.getElementById('gTitle').textContent = siteTitle;
 
     const maps = (data.maps || []).filter((m) => !m.private);
-    meta.textContent = `${maps.length} 张地图 · 更新于 ${data.updated || '—'}`;
-    setTabCount('maps', maps.length);
+    meta.textContent = `${maps.length + localMaps.length} 张地图 · 更新于 ${data.updated || '—'}`;
+    setTabCount('maps', maps.length + localMaps.length);
 
-    if (!maps.length) {
+    if (!maps.length && !localMaps.length) {
       empty.hidden = false;
     } else {
       const total = maps.reduce((sum, map) => sum + (map.count || 0), 0);
@@ -402,7 +569,7 @@
           <div class="map-chips"><span>跨地图浏览</span></div>
         </div>
       </a>`;
-      grid.innerHTML = allCard + maps.map((m) => {
+      const online = maps.map((m) => {
         const chips = (m.categories || []).map((c) => `<span>${esc(c)}</span>`).join('');
         const pending = m.pending ? `<span class="map-pending"><b>${m.pending}</b> 个未定位</span>` : '';
         const groupLabel = m.group_mode === 'route'
@@ -421,6 +588,8 @@
           </div>
         </a>`;
       }).join('');
+      mapCardsState = { head: maps.length ? allCard : '', online };
+      renderMapCards();
       loadPreviews(maps);
     }
 

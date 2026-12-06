@@ -5,8 +5,14 @@ const { amapUrl } = window.TravelData;
 const IS_MOBILE = window.TravelCore.isMobileDevice;
 
 const params = new URLSearchParams(location.search);
+const FROM_TAB = params.get('from');
+if (FROM_TAB === 'collections' || FROM_TAB === 'routes') {
+  const back = document.querySelector('.map-back');
+  if (back) back.href = `maps.html?tab=${FROM_TAB}`;
+}
 const EMBEDDED_DATA = window.__MAP_DATA__ || null;
 let MAP_ID = window.__MAP_ID__ || params.get('id') || (EMBEDDED_DATA && EMBEDDED_DATA.id) || null;
+const LOCAL_ID = MAP_ID && MAP_ID.indexOf('local:') === 0 ? MAP_ID.slice(6) : null;
 const STANDALONE = !!window.__STANDALONE__;
 const GROUP_KEY = `travel-groups-collapsed:${MAP_ID}`;
 let collapsedGroups = new Set();
@@ -241,14 +247,14 @@ function updateDetailCollect(e) {
   const cols = LIB ? LIB.collectionsOf(e) : [];
   const host = panel.querySelector('.detail-cols');
   if (host) {
-    host.innerHTML = cols.length
-      ? `<div class="pop-col-chips">${chipsFor(e)}</div>`
-      : '<span class="muted">还未收藏</span>';
+    host.hidden = !cols.length;
+    host.innerHTML = cols.length ? `<div class="pop-col-chips">${chipsFor(e)}</div>` : '';
   }
-  const btn = panel.querySelector('.detail-collect');
+  const btn = panel.querySelector('.detail-star');
   if (btn) {
-    btn.textContent = cols.length ? `★ 收藏夹 (${cols.length})` : '☆ 收藏到收藏夹';
+    btn.textContent = cols.length ? '★' : '☆';
     btn.classList.toggle('done', cols.length > 0);
+    btn.setAttribute('aria-label', cols.length ? '已收藏' : '收藏到收藏夹');
   }
 }
 
@@ -345,8 +351,7 @@ function confirmAddToCollection() {
     return;
   }
   const entries = allEntries.filter((e) => selected.has(LIB.placeId(e)));
-  const ids = [...new Set(entries.map((e) => LIB.placeId(e)))];
-  LIB.upsertMany(entries, MAP_ID, DATA && DATA.city);
+  const ids = [...new Set(LIB.upsertMany(entries, MAP_ID, DATA && DATA.city))];
   if (useNew) targets.push(LIB.createCollection(newName).id);
   targets.forEach((id) => LIB.addToCollection(ids, id));
   dlg.close();
@@ -394,15 +399,25 @@ function setupCollectTools() {
     if (STANDALONE) {
       shareBtn.hidden = true;
     } else if (window.TravelShare) {
-      TravelShare.bind('#shareDataBtn', {
+      const shareOpts = {
         htmlExport: () => exportMapHtml(null),
         htmlLabel: '导出当前地图 HTML',
         htmlNote: '把这张攻略地图打包成单文件网页，发给朋友可以直接打开。',
-      });
+      };
+      if (LOCAL_ID && LIB && window.TravelLocalMap) {
+        const lm = LIB.localMap(LOCAL_ID);
+        if (lm) {
+          shareOpts.submitBuild = () => submitLocalMap(lm);
+          shareOpts.issueUrl = window.TravelLocalMap.issueUrl(window.__SITE_META__ || null, lm);
+          shareOpts.submitNote = '下载地图包后，把文件拖进打开的 GitHub Issue；维护者合并后这张地图就会出现在地图库。';
+        }
+      }
+      TravelShare.bind('#shareDataBtn', shareOpts);
     }
   }
 
   const addPlaceBtn = document.getElementById('addPlaceBtn');
+  if (addPlaceBtn && LOCAL_ID) addPlaceBtn.hidden = true;
   if (addPlaceBtn) {
     addPlaceBtn.addEventListener('click', () => {
       if (!LIB || !window.TravelManualPlace) {
@@ -421,6 +436,46 @@ function setupCollectTools() {
       });
     });
   }
+}
+
+function setupLocalTools() {
+  if (!LOCAL_ID || !LIB || STANDALONE) return;
+  const host = document.querySelector('.side-top .side-actions');
+  if (host) {
+    const edit = document.createElement('button');
+    edit.id = 'editLocalBtn';
+    edit.className = 'side-action';
+    edit.type = 'button';
+    edit.textContent = '编辑地图';
+    edit.title = '改名、搜索添加地点或移除地点';
+    edit.addEventListener('click', () => {
+      if (!window.TravelLocalMapEditor) {
+        banner('地图编辑器未加载，请刷新页面重试。', true);
+        return;
+      }
+      window.TravelLocalMapEditor.open({ mapId: LOCAL_ID });
+    });
+    host.insertBefore(edit, host.firstChild);
+  }
+  if (!allEntries.length) {
+    banner('这张地图还是空的，点「编辑地图」搜索添加地点。');
+  }
+}
+
+async function submitLocalMap(lm) {
+  if (!window.TravelLocalMap) throw new Error('本地地图模块未加载');
+  const doc = await window.TravelLocalMap.pack(lm);
+  const filename = window.TravelLocalMap.packFileName(lm);
+  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return { filename };
 }
 
 function banner(text, autoHide) {
@@ -719,25 +774,24 @@ function detailHtml(e) {
     ? `<div class="muted">攻略里叫「${esc(e.original_name)}」</div>` : '';
   const note = e.note ? `<div class="note">${esc(e.note)}</div>` : '';
   const link = (e.poi_id || e.link)
-    ? `<a class="detail-link" href="${esc(placeAmapUrl(e))}" target="_blank" rel="noopener">在高德打开 →</a>`
+    ? `<a class="detail-amap" href="${esc(placeAmapUrl(e))}" target="_blank" rel="noopener">在高德打开 →</a>`
+    : '';
+  const remove = LOCAL_ID
+    ? '<button class="detail-remove" type="button">从这张地图移除</button>'
     : '';
   const cols = LIB ? LIB.collectionsOf(e) : [];
   return `<button class="detail-back" type="button">← 返回列表</button>
     <div class="detail-top">
       ${pinHtml(e, no ? { number: no } : undefined)}
-      <div><h3>${esc(e.name)}</h3>${original}</div>
+      <div class="detail-name"><h3>${esc(e.name)}</h3>${original}</div>
+      <button class="detail-star${cols.length ? ' done' : ''}" type="button" aria-label="${cols.length ? '已收藏' : '收藏到收藏夹'}" title="收藏进全局收藏夹，可在收藏地图统一查看">${cols.length ? '★' : '☆'}</button>
     </div>
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
     ${note}
-    <div class="detail-cols">${cols.length
-      ? `<div class="pop-col-chips">${chipsFor(e)}</div>`
-      : '<span class="muted">还未收藏</span>'}</div>
-    <div class="detail-actions">
-      <button class="detail-collect${cols.length ? ' done' : ''}" type="button">${cols.length ? `★ 收藏夹 (${cols.length})` : '☆ 收藏到收藏夹'}</button>
-      ${link}
-    </div>
-    <div class="detail-hint">点高德详情页的星标可同步到高德账号；这里的收藏存进全局收藏夹，可在收藏地图查看。</div>
+    <div class="detail-cols"${cols.length ? '' : ' hidden'}>${cols.length ? `<div class="pop-col-chips">${chipsFor(e)}</div>` : ''}</div>
+    ${link}
+    ${remove}
     <div class="note-host"></div>`;
 }
 
@@ -765,9 +819,22 @@ function openDetail(e) {
   sidebarEl.classList.add('detail-mode');
   sheet?.set('half');
   panel.querySelector('.detail-back')?.addEventListener('click', () => closeDetail());
-  const collectBtn = panel.querySelector('.detail-collect');
+  const collectBtn = panel.querySelector('.detail-star');
   if (collectBtn) {
     collectBtn.addEventListener('click', () => openCollectionPicker(e, collectBtn));
+  }
+  const removeBtn = panel.querySelector('.detail-remove');
+  if (removeBtn) {
+    removeBtn.addEventListener('click', () => {
+      try {
+        LIB.removeLocalMapPlace(LOCAL_ID, e.placeId);
+        closeDetail();
+        banner('已从这张地图移除。', true);
+        location.reload();
+      } catch (err) {
+        banner(err.message, true);
+      }
+    });
   }
   const noteHost = panel.querySelector('.note-host');
   if (noteHost && window.PlaceNotes) window.PlaceNotes.mount(noteHost, noteKey(e));
@@ -915,9 +982,54 @@ function setupSharedBar() {
   });
 }
 
+/* 同一地点在攻略里出现多次时只保留一个图标和一行，并修正路线顺序引用。 */
+function dedupeDocEntries() {
+  if (!window.TravelCore || !TravelCore.samePlace) {
+    DATA.groups.forEach((group) => (group.entries || []).forEach((entry) => allEntries.push(entry)));
+    return;
+  }
+  const kept = [];
+  const alias = new Map();
+  DATA.groups.forEach((group) => {
+    const next = [];
+    (group.entries || []).forEach((entry) => {
+      const twin = kept.find((item) => TravelCore.samePlace(item, entry));
+      if (twin) {
+        TravelCore.mergePlaceData(twin, entry);
+        if (entry.id) alias.set(entry.id, twin.id);
+        return;
+      }
+      kept.push(entry);
+      next.push(entry);
+    });
+    group.entries = next;
+  });
+  DATA.groups = DATA.groups.filter((group) => group.entries.length);
+  allEntries.length = 0;
+  kept.forEach((entry) => allEntries.push(entry));
+  if (DATA.route && Array.isArray(DATA.route.order)) {
+    DATA.route.order = [...new Set(DATA.route.order.map((id) => alias.get(id) || id))];
+  }
+  const located = kept.filter((entry) => Number.isFinite(entry.lng) && Number.isFinite(entry.lat)).length;
+  DATA.stats.total = kept.length + (DATA.pending || []).length;
+  DATA.stats.located = located;
+  DATA.stats.groups = DATA.groups.length;
+}
+
 async function boot() {
   if (EMBEDDED_DATA) {
     DATA = EMBEDDED_DATA;
+  } else if (LOCAL_ID) {
+    const lm = LIB && LIB.localMap(LOCAL_ID);
+    if (!lm) {
+      fail('这张我的地图不存在，可能已经被删除。');
+      return;
+    }
+    if (!window.TravelLocalMap) {
+      fail('本地地图模块未加载，请刷新页面重试。');
+      return;
+    }
+    DATA = window.TravelLocalMap.toDoc(lm);
   } else if (window.TravelShareLink && window.TravelShareLink.hasShared()) {
     try {
       SHARED = await window.TravelShareLink.readShared();
@@ -948,7 +1060,7 @@ async function boot() {
   DATA.pending = DATA.pending || [];
   DATA.stats = DATA.stats || { total: 0, located: 0, groups: 0, pending: 0 };
   DATA.cat_slug = DATA.cat_slug || {};
-  DATA.groups.forEach((g) => (g.entries || []).forEach((e) => allEntries.push(e)));
+  dedupeDocEntries();
 
   const routeOrder = DATA.route && Array.isArray(DATA.route.order) ? DATA.route.order : [];
   if (routeOrder.length) {
@@ -988,6 +1100,7 @@ async function boot() {
   setupSearch();
   setupCollectTools();
   initMap();
+  setupLocalTools();
   applyFilters();
   sheet?.applyLayout();
   setupGeolocation();

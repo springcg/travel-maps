@@ -13,6 +13,14 @@
   }
   LIB.migrateLegacy();
 
+  (function applyBackSource() {
+    const from = new URLSearchParams(location.search).get('from');
+    const back = document.querySelector('.map-back');
+    if (back && (from === 'collections' || from === 'routes')) {
+      back.href = `maps.html?tab=${from}`;
+    }
+  })();
+
   const state = {
     q: '',
     cats: new Set(),
@@ -60,8 +68,8 @@
   }
 
   function placeRow(place) {
-    const cols = LIB.collectionsOf(place.placeId);
-    const real = LIB.realCollectionsOf(place.placeId);
+    const cols = LIB.collectionsOf(place);
+    const real = LIB.realCollectionsOf(place);
     const amap = amapUrl(place);
     const no = state.numbers.get(place.placeId);
     const stored = LIB.get().places[place.placeId];
@@ -204,7 +212,7 @@
   function updateMeta() {
     const places = state.visible;
     const located = places.filter(hasCoord).length;
-    const collected = places.filter((p) => LIB.collectionsOf(p.placeId).length > 0).length;
+    const collected = places.filter((p) => LIB.collectionsOf(p).length > 0).length;
     $('#allMeta').innerHTML = `<span class="chip"><b>${places.length}</b> 个地点</span>`
       + `<span class="chip"><b>${located}</b> 个已定位</span>`
       + (collected ? `<span class="chip"><b>${collected}</b> 个已收藏</span>` : '');
@@ -224,8 +232,8 @@
     $$('.spot-row').forEach((row) => {
       const place = state.byId.get(row.dataset.pid);
       if (!place) return;
-      const cols = LIB.collectionsOf(place.placeId);
-      const real = LIB.realCollectionsOf(place.placeId);
+      const cols = LIB.collectionsOf(place);
+      const real = LIB.realCollectionsOf(place);
       const btn = row.querySelector('[data-act="collect"]');
       if (btn) {
         btn.classList.toggle('done', cols.length > 0);

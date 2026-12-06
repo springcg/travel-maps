@@ -117,10 +117,14 @@
       }
     }));
 
-    const list = [...places.values()].sort((a, b) => (
+    const sorted = [...places.values()].sort((a, b) => (
       a._ord[0] - b._ord[0] || a._ord[1] - b._ord[1] || a._ord[2] - b._ord[2]
     ));
-    return { site: index, maps, places, list, titles };
+    const list = global.TravelCore && global.TravelCore.dedupePlaces
+      ? global.TravelCore.dedupePlaces(sorted)
+      : sorted;
+    const merged = new Map(list.map((place) => [place.placeId, place]));
+    return { site: index, maps, places: merged, list, titles };
   }
 
   function resolvePlace(id, ctx) {

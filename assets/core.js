@@ -24,6 +24,100 @@
     return !!place && Number.isFinite(place.lng) && Number.isFinite(place.lat);
   }
 
+  function normPlaceName(value) {
+    return String(value || '').normalize('NFKC').toLowerCase()
+      .replace(/[\s　()（）[\]【】·・•\-—_,，.。:：/\\]/g, '');
+  }
+
+  function distanceMeters(a, b) {
+    if (!hasCoord(a) || !hasCoord(b)) return Infinity;
+    const rad = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * rad;
+    const dLng = (b.lng - a.lng) * rad;
+    const s = Math.sin(dLat / 2) ** 2
+      + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, s)));
+  }
+
+  /* 同一个地点：同 POI、同 id，或同名且同城/相距很近（用于合并不同攻略的重复推荐）。 */
+  function samePlace(a, b, opts) {
+    if (!a || !b) return false;
+    const poiA = String(a.poi_id || '').trim();
+    const poiB = String(b.poi_id || '').trim();
+    if (poiA && poiB && poiA === poiB) return true;
+    const idA = String(a.placeId || a.id || '').trim();
+    const idB = String(b.placeId || b.id || '').trim();
+    if (idA && idB && idA === idB) return true;
+    const nameA = normPlaceName(a.name || a.display_name || a.original_name);
+    const nameB = normPlaceName(b.name || b.display_name || b.original_name);
+    if (!nameA || nameA !== nameB) return false;
+    const cityA = String(a.city || '').trim();
+    const cityB = String(b.city || '').trim();
+    if (cityA && cityB && cityA !== cityB) return false;
+    if (hasCoord(a) && hasCoord(b)) {
+      return distanceMeters(a, b) <= ((opts && opts.radiusMeters) || 80);
+    }
+    return true;
+  }
+
+  function mergePlaceData(target, source) {
+    if (!target || !source) return target;
+    ['name', 'display_name', 'original_name', 'city', 'category', 'subtype', 'address', 'adname',
+      'note', 'poi_id', 'link', 'source_map', 'source_label'].forEach((key) => {
+      if ((target[key] == null || target[key] === '') && source[key] != null && source[key] !== '') {
+        target[key] = source[key];
+      }
+    });
+    if (!hasCoord(target) && hasCoord(source)) {
+      target.lng = source.lng;
+      target.lat = source.lat;
+    }
+    if (source.manual) target.manual = true;
+    if (source.imported) target.imported = true;
+    if (Array.isArray(source.sources)) {
+      if (!Array.isArray(target.sources)) target.sources = [];
+      source.sources.forEach((item) => {
+        if (item && item.id && !target.sources.some((x) => x.id === item.id)) target.sources.push(item);
+      });
+    }
+    if (source.guide_nos && typeof source.guide_nos === 'object') {
+      target.guide_nos = Object.assign({}, source.guide_nos, target.guide_nos || {});
+    }
+    return target;
+  }
+
+  function dedupePlaces(list, opts) {
+    const out = [];
+    const byPoi = new Map();
+    const byName = new Map();
+    (Array.isArray(list) ? list : []).forEach((item) => {
+      if (!item) return;
+      const poi = String(item.poi_id || '').trim();
+      let found = poi ? byPoi.get(poi) : null;
+      if (!found) {
+        const name = normPlaceName(item.name || item.display_name || item.original_name);
+        if (!name) {
+          out.push(item);
+          return;
+        }
+        const bucket = byName.get(name) || [];
+        found = bucket.find((candidate) => samePlace(candidate, item, opts)) || null;
+      }
+      if (found) {
+        mergePlaceData(found, item);
+        return;
+      }
+      out.push(item);
+      if (poi) byPoi.set(poi, item);
+      const name = normPlaceName(item.name || item.display_name || item.original_name);
+      if (name) {
+        if (!byName.has(name)) byName.set(name, []);
+        byName.get(name).push(item);
+      }
+    });
+    return out;
+  }
+
   function spatialOrder(places) {
     const list = Array.isArray(places) ? places : [];
     const located = [];
@@ -112,5 +206,8 @@
   const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-  global.TravelCore = { esc, $, $$, num, hasCoord, spatialOrder, isMobileLayout, isMobileDevice, filterChip };
+  global.TravelCore = {
+    esc, $, $$, num, hasCoord, spatialOrder, isMobileLayout, isMobileDevice, filterChip,
+    normPlaceName, distanceMeters, samePlace, mergePlaceData, dedupePlaces,
+  };
 })(window);

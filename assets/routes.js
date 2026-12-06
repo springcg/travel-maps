@@ -161,9 +161,9 @@
     if (groups) requestAnimationFrame(() => { groups.scrollTop = top; });
   }
 
-  function placeInFilters(placeId, filters) {
+  function placeInFilters(place, filters) {
     if (!filters || !filters.size) return true;
-    return LIB.collectionsOf(placeId).some((col) => filters.has(col.id));
+    return LIB.collectionsOf(place).some((col) => filters.has(col.id));
   }
 
   function guideNoFor(entry) {
@@ -665,7 +665,7 @@
     const points = [];
     if (!map || !route) return points;
     const places = candidatePool(route, state.add.source).candidates.filter((place) => (
-      state.add.source === 'all' || placeInFilters(place.placeId, state.add.filters)
+      state.add.source === 'all' || placeInFilters(place, state.add.filters)
     ));
     places.forEach((place) => {
       addMarker(place, candidateGuideNo(place), {
@@ -833,7 +833,7 @@
   function matchesQuery(place) {
     const q = state.pick.query.trim().toLowerCase();
     if (!q) return true;
-    const cols = LIB.collectionsOf(place.placeId)
+    const cols = LIB.collectionsOf(place)
       .filter((col) => !LIB.isDefaultCollection(col))
       .map((col) => col.name).join(' ');
     return [place.name, place.category, place.address, cols]
@@ -842,7 +842,7 @@
 
   function visibleCandidates() {
     return state.pick.candidates.filter((place) => {
-      if (state.pick.source !== 'all' && !placeInFilters(place.placeId, state.pick.filters)) return false;
+      if (state.pick.source !== 'all' && !placeInFilters(place, state.pick.filters)) return false;
       return matchesQuery(place);
     });
   }
@@ -860,7 +860,7 @@
     } else {
       list.innerHTML = visible.map((place) => {
         const checked = state.pick.picked.has(place.placeId);
-        const cols = LIB.collectionsOf(place.placeId)
+        const cols = LIB.collectionsOf(place)
           .filter((col) => !LIB.isDefaultCollection(col))
           .map((col) => col.name).join(' · ');
         return `<label class="route-pick-row${checked ? ' on' : ''}" data-pid="${esc(place.placeId)}">

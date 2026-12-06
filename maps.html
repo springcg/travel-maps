@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>攻略地图库</title>
 <link rel="stylesheet" href="assets/map-preview.css?v=2">
-<link rel="stylesheet" href="assets/style.css?v=61">
+<link rel="stylesheet" href="assets/style.css?v=67">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css?v=12">
 </head>
@@ -25,7 +25,7 @@
   <header class="g-head">
     <div class="eyebrow">TRAVEL MAPS</div>
     <h1 class="g-title" id="gTitle">攻略地图库</h1>
-    <p class="g-sub">从攻略视频和笔记里提取的地点，按类型整理。点开看分布，在地图上直接跳高德收藏。</p>
+    <p class="g-sub">从攻略视频和笔记里提取的地点，按类型整理；也可以把收藏夹或路线整理成自己的地图。点开看分布，在地图上直接跳高德收藏。</p>
   </header>
   <div class="place-search">
     <div class="place-search-row">
@@ -48,17 +48,20 @@
   <section id="maps" class="library-panel" role="tabpanel" aria-labelledby="tab-maps">
     <div class="g-section-head map-head">
       <h2 id="mapSectionTitle">全部地图</h2>
-      <div class="g-meta" id="gMeta">加载中…</div>
+      <div class="g-section-tools">
+        <div class="g-meta" id="gMeta">加载中…</div>
+        <button class="g-text-btn g-new-btn" id="newMapBtn" type="button" title="自己整理一张地图，之后可以提交到地图库">＋ 新建</button>
+      </div>
     </div>
     <div id="cards" class="map-grid"></div>
-    <div id="empty" class="empty" hidden>还没有地图。运行生成脚本后，数据会自动出现在这里。</div>
+    <div id="empty" class="empty" hidden>还没有地图。点「＋ 新建」自己整理一张，或运行生成脚本后再刷新。</div>
   </section>
   <section id="collections" class="library-panel" role="tabpanel" aria-labelledby="tab-collections" hidden>
     <div class="g-section-head map-head">
       <h2 id="collectionSectionTitle">我的收藏</h2>
       <div class="g-section-tools">
         <div class="g-meta" id="collectionMeta"></div>
-        <button class="g-text-btn" id="newCollectionBtn" type="button">＋ 新建</button>
+        <button class="g-text-btn g-new-btn" id="newCollectionBtn" type="button">＋ 新建</button>
       </div>
     </div>
     <div id="collectionCards" class="map-grid"></div>
@@ -68,21 +71,21 @@
       <h2 id="routeSectionTitle">我的路线</h2>
       <div class="g-section-tools">
         <div class="g-meta" id="routeMeta"></div>
-        <a class="g-text-link" href="routes.html">管理 →</a>
+        <button class="g-text-btn g-new-btn" id="newRouteLibBtn" type="button">＋ 新建</button>
       </div>
     </div>
     <div id="routeCards" class="map-grid"></div>
   </section>
   <footer class="g-foot" id="gFoot"></footer>
 </main>
-<script src="assets/core.js?v=3"></script>
-<script src="assets/library.js?v=19"></script>
+<script src="assets/core.js?v=4"></script>
+<script src="assets/library.js?v=21"></script>
 <script src="assets/notes.js?v=2"></script>
 <script src="assets/qrcode.js?v=1"></script>
 <script src="assets/qr-render.js?v=1"></script>
-<script src="assets/share-data.js?v=8"></script>
-<script src="assets/place-data.js?v=4"></script>
+<script src="assets/share-data.js?v=11"></script>
+<script src="assets/place-data.js?v=5"></script>
 <script src="assets/map-preview.js?v=2"></script>
-<script src="assets/gallery.js?v=21"></script>
+<script src="assets/gallery.js?v=29"></script>
 </body>
 </html>
