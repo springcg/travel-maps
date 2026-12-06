@@ -3,11 +3,15 @@
 (function (global) {
   'use strict';
 
-  function svg(text, opts) {
+  function build(text, opts) {
     const o = opts || {};
     const margin = Number.isInteger(o.margin) ? o.margin : 4;
+    const level = o.level || 'L';
     if (typeof global.qrcode !== 'function') throw new Error('二维码模块未加载');
-    const qr = global.qrcode(0, 'L');
+    const textBytes = new TextEncoder().encode(String(text)).length;
+    const capacity = { L: 2953, M: 2331, Q: 1663, H: 1273 }[level] || 2953;
+    if (textBytes > capacity) throw new Error('内容超过二维码容量');
+    const qr = global.qrcode(0, level);
     qr.addData(String(text));
     qr.make();
     const n = qr.getModuleCount();
@@ -23,11 +27,16 @@
         d += 'M' + (start + margin) + ' ' + (r + margin) + 'h' + w + 'v1h-' + w + 'z';
       }
     }
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size
       + '" shape-rendering="crispEdges" role="img" aria-label="分享二维码">'
       + '<rect width="' + size + '" height="' + size + '" fill="#fff"/>'
       + '<path fill="#000" d="' + d + '"/></svg>';
+    return { svg, modules: n, size, margin };
   }
 
-  global.TravelQr = { svg };
+  function svg(text, opts) {
+    return build(text, opts).svg;
+  }
+
+  global.TravelQr = { build, svg };
 })(window);

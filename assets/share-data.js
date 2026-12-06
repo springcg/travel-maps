@@ -155,7 +155,8 @@
       const btn = ev.currentTarget;
       const opts = dlg._opts || {};
       const box = dlg.querySelector('[data-role="qr-box"]');
-      if (!opts.linkBuild) return;
+      const build = opts.qrBuild || opts.linkBuild;
+      if (!build) return;
       if (!box.hidden) {
         box.hidden = true;
         box.innerHTML = '';
@@ -163,10 +164,20 @@
         return;
       }
       try {
-        const url = await runButton(btn, '生成中…', () => opts.linkBuild());
+        const url = await runButton(btn, '生成中…', () => build());
         if (!global.TravelQr) throw new Error('二维码模块未加载');
-        box.innerHTML = global.TravelQr.svg(url)
-          + '<p class="share-qr-tip">用微信或相机扫一扫，直接打开这条路线</p>';
+        let code;
+        try {
+          code = global.TravelQr.svg(url);
+        } catch (err) {
+          code = '';
+        }
+        if (!code) {
+          box.innerHTML = '<p class="share-qr-tip">路线较长，二维码放不下，请用「复制分享链接」。</p>';
+        } else {
+          box.innerHTML = code
+            + '<p class="share-qr-tip">扫码打开这条路线（精简版）；完整地址和备注请复制链接。</p>';
+        }
         box.hidden = false;
         btn.textContent = '隐藏二维码';
       } catch (err) {

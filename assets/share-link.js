@@ -6,6 +6,8 @@
   const KEY = 'r';
   const MAX_PLACES = 200;
   const MAX_NOTE = 200;
+  const COMPACT_NOTE = 40;
+  const COMPACT_NOTE_TOTAL = 400;
 
   function canCompress() {
     return typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
@@ -39,22 +41,42 @@
     return Number.isFinite(n) ? Math.round(n * 1e5) / 1e5 : null;
   }
 
+  function round4(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.round(n * 1e4) / 1e4 : null;
+  }
+
   function located(entry) {
     return round5(entry.lng) !== null && round5(entry.lat) !== null;
   }
 
-  /* 路线 -> 紧凑对象。每个地点是一行数组：名称、经度、纬度、类别、高德 id、地址、备注文字、城市。 */
-  function pack(route) {
+  /* 路线 -> 紧凑对象。每个地点是一行数组：名称、经度、纬度、类别、高德 id、地址、备注文字、城市。
+     compact 模式用于二维码：去掉地址和城市，坐标保留 4 位，备注限总长，控制二维码密度。 */
+  function pack(route, opts) {
+    const compact = !!(opts && opts.compact);
     const entries = ((route && route.entries) || []).filter(located).slice(0, MAX_PLACES);
     const byId = new Map(entries.map((e) => [e.placeId, e]));
     const order = Array.isArray(route && route.order) ? route.order : [];
     const ordered = order.map((id) => byId.get(id)).filter(Boolean);
     const used = new Set(ordered.map((e) => e.placeId));
     const rest = entries.filter((e) => !used.has(e.placeId));
+    let noteBudget = COMPACT_NOTE_TOTAL;
     const rows = [...ordered, ...rest].map((e) => {
+      let note = String(e.note || '').slice(0, MAX_NOTE);
+      if (compact) {
+        note = note.slice(0, Math.min(COMPACT_NOTE, Math.max(0, noteBudget)));
+        noteBudget -= note.length;
+      }
       const row = [
-        e.name, round5(e.lng), round5(e.lat), e.category || '', e.poi_id || '',
-        e.address || '', String(e.note || '').slice(0, MAX_NOTE), e.city || '',
+        e.name,
+        compact ? round4(e.lng) : round5(e.lng),
+        compact ? round4(e.lat) : round5(e.lat),
+        e.category || '',
+        e.poi_id || '',
+        compact ? '' : (e.address || ''),
+        note,
+        compact ? '' : (e.city || ''),
       ];
       while (row.length > 3 && row[row.length - 1] === '') row.pop();
       return row;
@@ -98,8 +120,8 @@
   }
 
   /* 前缀 1. 表示 deflate 压缩，0. 表示未压缩（浏览器不支持压缩流时的兜底）。 */
-  async function encode(route) {
-    const raw = new TextEncoder().encode(JSON.stringify(pack(route)));
+  async function encode(route, opts) {
+    const raw = new TextEncoder().encode(JSON.stringify(pack(route, opts)));
     if (canCompress()) return '1.' + toBase64Url(await pipe(raw, new CompressionStream('deflate-raw')));
     return '0.' + toBase64Url(raw);
   }
@@ -116,10 +138,10 @@
     return unpack(JSON.parse(new TextDecoder().decode(bytes)));
   }
 
-  async function buildUrl(route, baseUrl) {
+  async function buildUrl(route, baseUrl, opts) {
     const url = new URL('map.html', baseUrl || location.href);
     url.search = '';
-    url.hash = KEY + '=' + (await encode(route));
+    url.hash = KEY + '=' + (await encode(route, opts));
     return url.href;
   }
 

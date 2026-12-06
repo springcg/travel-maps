@@ -385,6 +385,39 @@
     </div>`;
   }
 
+  function candidatePlaces(route) {
+    return candidatePool(route, state.add.source).candidates.filter((place) => (
+      state.add.source === 'all' || placeInFilters(place, state.add.filters)
+    ));
+  }
+
+  function candidateRow(place) {
+    return `<div class="route-row pool-row" data-pid="${esc(place.placeId)}">
+      <span class="route-no ghost" aria-hidden="true">·</span>
+      ${pinHtml(place, { number: candidateGuideNo(place) })}
+      <div class="route-main">
+        <strong>${esc(place.name)}</strong>${place.manual ? '<span class="manual-tag">手动添加</span>' : ''}
+        <small>${routeSub(place) || '暂无地址'}</small>
+      </div>
+      <div class="route-actions">
+        <button class="rt-btn" type="button" data-cand-act="next">下一站</button>
+        <button class="rt-btn" type="button" data-cand-act="add">选地点</button>
+      </div>
+    </div>`;
+  }
+
+  function renderCandidateList(route) {
+    const box = document.getElementById('routeCandidates');
+    if (!box || !route) return;
+    const pool = candidatePool(route, state.add.source);
+    const places = candidatePlaces(route);
+    box.innerHTML = places.length
+      ? places.map(candidateRow).join('')
+      : `<p class="route-rest-empty">${state.add.source === 'all' ? '所有地点都已选进路线。' : '当前筛选下没有未选择的地点。'}</p>`;
+    const count = document.getElementById('routeCandidateCount');
+    if (count) count.textContent = `${places.length} 个${pool.skipped ? ` · ${pool.skipped} 个未定位` : ''}`;
+  }
+
   function addPlaceToPool(route, place) {
     const first = route.entries.length === 0;
     LIB.addRoutePlaces(route.id, [place]);
@@ -433,6 +466,11 @@
         <span>${rest.length} 个</span>
       </div>
       <div class="route-list">${restRows || '<p class="route-rest-empty">所有地点都已排好。</p>'}</div>
+      <div class="route-pool-head rest-head">
+        <strong>未选择地点</strong>
+        <span id="routeCandidateCount"></span>
+      </div>
+      <div class="route-list route-candidate-list" id="routeCandidates"></div>
     </div>`;
   }
 
@@ -440,7 +478,7 @@
     const entries = route.entries;
     const ordered = orderedEntries(route);
     const missing = entries.filter((entry) => !hasCoord(entry)).length;
-    const hint = `${entries.length} 个地点${missing ? ` · ${missing} 个无坐标` : ''}。筛选只控制地图上显示哪些候选；点浅色地点，在弹窗里选「选地点」先放进路线，或点「下一站」直接排在末尾。深色是路线里的地点。`;
+    const hint = `${entries.length} 个地点${missing ? ` · ${missing} 个无坐标` : ''}。筛选只控制地图上显示哪些候选；点浅色地点或下方「未选择地点」，点「选地点」先放进路线，或点「下一站」直接排在末尾。深色是路线里的地点。`;
     const sourceCol = route.collectionId ? LIB.collection(route.collectionId) : null;
     const sourceLine = sourceCol
       ? `<p class="route-source-line">候选点来自收藏夹「${esc(LIB.isDefaultCollection(sourceCol) ? '全部收藏' : sourceCol.name)}」，地图上只显示那里还没加进路线的地点。<a href="collections.html">去收藏夹</a></p>`
@@ -499,9 +537,25 @@
         toggleFilter(state.add.filters, colBtn.dataset.col);
       }
       renderAddFilters(route);
+      renderCandidateList(route);
       renderMap(route, false);
     });
     renderAddFilters(route);
+    renderCandidateList(route);
+
+    document.getElementById('routeCandidates')?.addEventListener('click', (ev) => {
+      const row = ev.target.closest('.route-row');
+      if (!row) return;
+      const place = candidatePlaces(route).find((item) => item.placeId === row.dataset.pid);
+      if (!place) return;
+      const act = ev.target.closest('[data-cand-act]');
+      if (!act) {
+        focusRoutePlace(place);
+        return;
+      }
+      if (act.dataset.candAct === 'add') addPlaceToPool(route, place);
+      else addPlaceToOrder(route, place);
+    });
 
     wrap.querySelectorAll('[data-act="remove"]').forEach((btn) => btn.addEventListener('click', () => {
       const row = btn.closest('.route-row');
@@ -1058,16 +1112,20 @@
       linkBuild: ready && window.TravelShareLink
         ? async () => window.TravelShareLink.buildUrl(target, await shareBase())
         : null,
+      qrBuild: ready && window.TravelShareLink
+        ? async () => window.TravelShareLink.buildUrl(target, await shareBase(), { compact: true })
+        : null,
       posterBuild: ready && window.TravelPoster
         ? async () => {
           const base = await shareBase();
           const url = window.TravelShareLink
-            ? await window.TravelShareLink.buildUrl(target, base)
+            ? await window.TravelShareLink.buildUrl(target, base, { compact: true })
             : '';
           const city = (target.entries || []).find((entry) => entry.city)?.city || '';
           return window.TravelPoster.build(target, { link: url, city, siteUrl: base });
         }
         : null,
+      posterNote: '把路线做成一张图片；在微信里发送原图，二维码更容易扫。',
       posterDisabled: '先打开一条路线，并把至少 2 个有坐标的地点串进顺序，才能生成海报。',
       linkDisabled: '先打开一条路线，并把至少 2 个有坐标的地点串进顺序，才能生成链接。',
       htmlDisabled: !target

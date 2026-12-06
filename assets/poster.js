@@ -7,6 +7,9 @@
   const CARD_GAP = 16;
   const MAP_H = 340;
   const SCALE = 2;
+  const QR_MIN = 200;
+  const QR_MAX = 280;
+  const QR_MODULE_PX = 4;
   const TILE = 256;
   const INK = '#1f2d33';
   const MUTED = '#6b7280';
@@ -272,16 +275,33 @@
       .slice(0, 60) || '路线海报';
   }
 
-  async function drawQr(ctx, x, y, size, link) {
-    if (!link || !global.TravelQr) return false;
+  /* 二维码显示尺寸：先按每模块 4 个设备像素估算，再限制在海报宽度的合理范围。
+     最终尺寸取模块整数倍，避免缩放后格子忽宽忽窄。 */
+  function qrPlan(link) {
+    if (!link || !global.TravelQr) return null;
     try {
-      const svg = global.TravelQr.svg(link);
-      const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      const built = global.TravelQr.build(link, { margin: 4, level: 'L' });
+      const preferred = built.size * (QR_MODULE_PX / SCALE);
+      const target = Math.min(QR_MAX, Math.max(QR_MIN, preferred));
+      const modulePx = Math.max(2, Math.floor((target * SCALE) / built.size));
+      return Object.assign({}, built, { modulePx, cssSize: built.size * modulePx / SCALE });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function drawQr(ctx, x, y, plan) {
+    const pad = 10;
+    ctx.fillStyle = '#fff';
+    roundRect(ctx, x - pad, y - pad, plan.cssSize + pad * 2, plan.cssSize + pad * 2, 10);
+    ctx.fill();
+    try {
+      const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(plan.svg);
       const img = await loadImage(src, false);
-      ctx.fillStyle = '#fff';
-      roundRect(ctx, x - 8, y - 8, size + 16, size + 16, 10);
-      ctx.fill();
-      ctx.drawImage(img, x, y, size, size);
+      const smooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, x, y, plan.cssSize, plan.cssSize);
+      ctx.imageSmoothingEnabled = smooth;
       return true;
     } catch (err) {
       return false;
@@ -302,7 +322,8 @@
     const rows = layoutStops(measure, stops, contentW - 62);
     const rowsH = rows.reduce((sum, row) => sum + row.height, 0);
     const headerH = 58 + 44 + 64;
-    const footerH = 190;
+    const qr = qrPlan(o.link);
+    const footerH = qr ? qr.cssSize + 76 : 190;
     const H = CARD_GAP * 2 + PAD * 2 + headerH + MAP_H + 40 + 34 + rowsH + footerH;
 
     const canvas = document.createElement('canvas');
@@ -401,25 +422,31 @@
     ctx.lineTo(left + contentW, y);
     ctx.stroke();
 
-    const qrSize = 132;
-    const qrX = left + contentW - qrSize;
+    const qrSize = qr ? qr.cssSize : 0;
     const qrY = y + 26;
-    const hasQr = await drawQr(ctx, qrX, qrY, qrSize, o.link);
+    const hasQr = qr ? await drawQr(ctx, left + contentW - qrSize, qrY, qr) : false;
+    const tooLong = !!o.link && !qr;
+    const textW = qr ? Math.max(180, contentW - qrSize - 36) : contentW;
+    const textTop = qr ? qrY : y + 4;
 
     ctx.textAlign = 'left';
     ctx.fillStyle = INK;
     ctx.font = font(22, 700);
-    ctx.fillText(hasQr ? '扫码打开这条路线' : '游玩攻略 · 路线', left, y + 52);
+    ctx.fillText(hasQr ? '扫码打开这条路线' : (tooLong ? '路线较长，请复制链接分享' : '游玩攻略 · 路线'), left, textTop + 30);
     ctx.fillStyle = MUTED;
     ctx.font = font(18);
-    wrapLines(ctx, hasQr ? '朋友扫一扫，可以直接存成自己的路线，再按自己的节奏调整。' : '', contentW - qrSize - 24, 3)
-      .forEach((line, i) => {
-        ctx.fillText(line, left, y + 82 + i * 26);
-      });
+    const desc = hasQr
+      ? '朋友扫一扫，可以直接存成自己的路线，再按自己的节奏调整。'
+      : (tooLong ? '二维码装不下这条路线，请用「复制分享链接」发给朋友。' : '');
+    const lines = wrapLines(ctx, desc, textW, 3);
+    lines.forEach((line, i) => {
+      ctx.fillText(line, left, textTop + 64 + i * 26);
+    });
     ctx.fillStyle = '#9aa3a6';
     ctx.font = font(16);
     const site = String(o.siteUrl || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
-    if (site) ctx.fillText(fitText(ctx, site, contentW - qrSize - 24), left, y + 160);
+    const siteY = lines.length ? textTop + 64 + lines.length * 26 + 26 : textTop + 118;
+    if (site) ctx.fillText(fitText(ctx, site, textW), left, siteY);
 
     return canvas;
   }

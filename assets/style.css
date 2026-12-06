@@ -912,7 +912,7 @@ body.routes-page{height:100dvh;overflow:hidden}
 .shared-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border:1px solid #cfe3df;border-radius:10px;background:#f3f9f8;font-size:13px}
 .shared-bar span{flex:1;min-width:120px}
 .share-qr{margin-top:12px;text-align:center}
-.share-qr svg{width:min(260px,100%);height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.share-qr svg{width:min(320px,100%);height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
 .share-qr-tip{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .route-source-line{margin:0 0 8px;font-size:12px;line-height:1.55;color:var(--muted)}
 .route-source-line a{margin-left:6px;color:var(--teal);text-decoration:none}
