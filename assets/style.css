@@ -786,7 +786,11 @@ body.collections-page{height:100dvh;overflow:hidden}
 .route-filters{display:flex;flex-wrap:wrap;gap:5px;margin:0 4px 10px}
 .route-list{padding:2px 2px 4px}
 .route-row{display:flex;align-items:flex-start;gap:10px;padding:8px 4px;border-bottom:1px solid #f2eee6;flex-wrap:wrap;
-  border-radius:8px;cursor:pointer}
+  border-radius:8px;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+  touch-action:pan-y}
+body.route-drag-active{overscroll-behavior:none}
+body.route-drag-active .route-list{touch-action:none}
+.route-row.touch-dragging{cursor:grabbing}
 .route-row:hover{background:#f8f5ef}
 .route-no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
   border-radius:50%;background:var(--teal);color:#fff;font:700 11px/22px var(--sans);margin-top:3px}

@@ -34,6 +34,14 @@
       const { dist, mid } = measure(e.touches);
       const scale = dist / gesture.startDist;
 
+      // 手机双指只做缩放：两指同向滑动很罕见，不要抢成平移。
+      if (IS_MOBILE) {
+        const zoom = gesture.startZoom + Math.log2(scale);
+        const pin = map.containerPointToLatLng(L.point(mid.x, mid.y));
+        map.setZoomAround(pin, zoom, { animate: false });
+        return;
+      }
+
       if (!gesture.mode) {
         const moved = Math.hypot(mid.x - gesture.lastMid.x, mid.y - gesture.lastMid.y);
         if (Math.abs(scale - 1) > 0.18) gesture.mode = 'zoom';

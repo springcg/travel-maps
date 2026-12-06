@@ -35,6 +35,7 @@
 
   let map = null;
   let routeLayer = null;
+  let suppressRowClickUntil = 0;
 
   const sidebarEl = document.getElementById('sidebar');
   const sheetBar = document.getElementById('sheetBar');
@@ -530,6 +531,11 @@
     wrap.querySelectorAll('.route-row').forEach((row) => {
       row.addEventListener('click', (ev) => {
         if (ev.target.closest('button, a')) return;
+        if (Date.now() < suppressRowClickUntil) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
         const entry = route.entries.find((item) => item.placeId === row.dataset.pid);
         if (entry) focusRoutePlace(entry);
       });
@@ -548,6 +554,10 @@
         rerender({ fit: false });
       });
       row.addEventListener('dragstart', (ev) => {
+        if (document.body.classList.contains('route-drag-active')) {
+          ev.preventDefault();
+          return;
+        }
         dragPid = pid;
         row.classList.add('dragging');
         try {
@@ -589,6 +599,115 @@
       LIB.moveRoutePlaceTo(route.id, moved, rows.indexOf(dragged));
       rerender({ fit: false });
     });
+
+    setupTouchSort(route, stopsBox);
+  }
+
+  /* 手机长按拖动排序：阻止滚动，按指针位置实时调整行顺序。 */
+  function setupTouchSort(route, stopsBox) {
+    if (!stopsBox) return;
+    let press = null;
+    let dragging = null;
+    let touchMoveBlocker = null;
+
+    function clearPress() {
+      if (!press) return;
+      clearTimeout(press.timer);
+      press = null;
+    }
+
+    function beginDrag() {
+      if (!press) return;
+      const { row, pid, pointerId } = press;
+      clearTimeout(press.timer);
+      press.timer = null;
+      dragging = { row, pid, pointerId };
+      clearPress();
+      row.classList.add('dragging', 'touch-dragging');
+      document.body.classList.add('route-drag-active');
+      if (navigator.vibrate) {
+        try { navigator.vibrate(12); } catch (err) {}
+      }
+      touchMoveBlocker = (ev) => { if (ev.cancelable) ev.preventDefault(); };
+      document.addEventListener('touchmove', touchMoveBlocker, { passive: false });
+    }
+
+    function finishDrag(commit) {
+      if (!dragging) return;
+      const { row, pid } = dragging;
+      dragging = null;
+      row.classList.remove('dragging', 'touch-dragging');
+      document.body.classList.remove('route-drag-active');
+      if (touchMoveBlocker) {
+        document.removeEventListener('touchmove', touchMoveBlocker, { passive: false });
+        touchMoveBlocker = null;
+      }
+      suppressRowClickUntil = Date.now() + 500;
+      if (commit) {
+        const rows = [...stopsBox.querySelectorAll('.route-row')];
+        const index = rows.indexOf(row);
+        if (index !== -1) LIB.moveRoutePlaceTo(route.id, pid, index);
+      }
+      rerender({ fit: false });
+    }
+
+    stopsBox.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' || ev.button !== 0) return;
+      if (ev.target.closest('button, a, input')) return;
+      const row = ev.target.closest('.route-row');
+      if (!row || !stopsBox.contains(row)) return;
+      clearPress();
+      const pid = row.dataset.pid;
+      press = {
+        row,
+        pid,
+        pointerId: ev.pointerId,
+        startX: ev.clientX,
+        startY: ev.clientY,
+        timer: setTimeout(beginDrag, 320),
+      };
+    });
+
+    stopsBox.addEventListener('pointermove', (ev) => {
+      if (dragging) {
+        if (ev.pointerId !== dragging.pointerId) return;
+        if (ev.cancelable) ev.preventDefault();
+        const row = dragging.row;
+        const others = [...stopsBox.querySelectorAll('.route-row')].filter((item) => item !== row);
+        const target = others.find((item) => {
+          const rect = item.getBoundingClientRect();
+          return ev.clientY < rect.top + rect.height / 2;
+        });
+        if (target) {
+          if (row.nextElementSibling !== target) stopsBox.insertBefore(row, target);
+        } else if (stopsBox.lastElementChild !== row) {
+          stopsBox.appendChild(row);
+        }
+        return;
+      }
+      if (!press || ev.pointerId !== press.pointerId) return;
+      if (Math.hypot(ev.clientX - press.startX, ev.clientY - press.startY) > 10) clearPress();
+    });
+
+    stopsBox.addEventListener('pointerup', (ev) => {
+      if (dragging && ev.pointerId === dragging.pointerId) {
+        finishDrag(true);
+      } else {
+        clearPress();
+      }
+    });
+    stopsBox.addEventListener('pointercancel', (ev) => {
+      if (dragging && ev.pointerId === dragging.pointerId) finishDrag(false);
+      else clearPress();
+    });
+    stopsBox.addEventListener('contextmenu', (ev) => {
+      if (dragging) ev.preventDefault();
+    });
+    stopsBox.addEventListener('click', (ev) => {
+      if (Date.now() >= suppressRowClickUntil) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    }, true);
   }
 
   function applyRouteDefaults(r) {
