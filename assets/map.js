@@ -524,31 +524,31 @@ function renderHeader() {
   $('#source').textContent = DATA.source ? '来源：' + DATA.source : '';
   $('#source').title = DATA.source || '';
 
-  const noticeEl = $('#notice');
-  if (noticeEl) {
-    const notices = Array.isArray(DATA.notice) ? DATA.notice : (DATA.notice ? [DATA.notice] : []);
-    if (notices.length) {
-      const summary = noticeEl.querySelector('summary');
-      const list = noticeEl.querySelector('ul');
-      if (summary) summary.textContent = `出行提示 · ${notices.length} 条`;
-      if (list) list.innerHTML = notices.map((item) => `<li>${esc(item)}</li>`).join('');
-      noticeEl.hidden = false;
-    } else {
-      noticeEl.hidden = true;
+  const notices = Array.isArray(DATA.notice) ? DATA.notice : (DATA.notice ? [DATA.notice] : []);
+  const routeNotes = Array.isArray(DATA.route_notes) ? DATA.route_notes : [];
+  const guideBtn = $('#guideBtn');
+  if (guideBtn) {
+    guideBtn.hidden = !notices.length && !routeNotes.length;
+    const icon = (window.TRAVEL_ICONS || {})['iconpark:guide-board'];
+    if (icon && !guideBtn.firstChild) {
+      guideBtn.innerHTML = `<svg viewBox="${icon.v}" aria-hidden="true">${icon.b}</svg>`;
     }
   }
-
-  const routeEl = $('#routeNotes');
-  if (routeEl) {
-    const routeNotes = Array.isArray(DATA.route_notes) ? DATA.route_notes : [];
-    if (routeNotes.length) {
-      const summary = routeEl.querySelector('summary');
-      const list = routeEl.querySelector('ol');
-      if (summary) summary.textContent = `参考主线 · ${routeNotes.length} 步`;
-      if (list) list.innerHTML = routeNotes.map((item) => `<li>${esc(item)}</li>`).join('');
-      routeEl.hidden = false;
-    } else {
-      routeEl.hidden = true;
+  const guideDialog = $('#guideDialog');
+  if (guideDialog) {
+    const sub = $('#guideSub');
+    if (sub) sub.textContent = DATA.title || '';
+    const noticeSection = $('#guideNoticeSection');
+    const noticeList = $('#guideNotice');
+    if (noticeSection && noticeList) {
+      noticeSection.hidden = !notices.length;
+      noticeList.innerHTML = notices.map((item) => `<li>${esc(item)}</li>`).join('');
+    }
+    const routeSection = $('#guideRouteSection');
+    const routeList = $('#guideRoute');
+    if (routeSection && routeList) {
+      routeSection.hidden = !routeNotes.length;
+      routeList.innerHTML = routeNotes.map((item) => `<li>${esc(item)}</li>`).join('');
     }
   }
 
@@ -573,6 +573,20 @@ function renderHeader() {
   if (topCity) topCity.textContent = DATA.city ? `${DATA.city} · 攻略地图` : '攻略地图';
   const mini = document.getElementById('sheetMini');
   if (mini) mini.textContent = `${allEntries.length} 个地点`;
+}
+
+function setupGuideDialog() {
+  const dlg = $('#guideDialog');
+  const btn = $('#guideBtn');
+  if (!dlg || !btn) return;
+  btn.addEventListener('click', () => {
+    if (!dlg.open) dlg.showModal();
+  });
+  const close = $('#guideClose');
+  if (close) close.addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (ev) => {
+    if (ev.target === dlg) dlg.close();
+  });
 }
 
 function renderGroups() {
@@ -1138,6 +1152,7 @@ async function boot() {
   }
 
   renderHeader();
+  setupGuideDialog();
   renderGroups();
   setupSearch();
   setupCollectTools();

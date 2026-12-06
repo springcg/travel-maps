@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>攻略地图</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=73">
+<link rel="stylesheet" href="assets/style.css?v=74">
 </head>
 <body>
 <div class="app" id="app">
@@ -16,10 +16,11 @@
     </div>
     <header class="side-head">
       <div class="eyebrow">攻略地图</div>
-      <h1 id="title">攻略地图</h1>
+      <div class="title-row">
+        <h1 id="title">攻略地图</h1>
+        <button id="guideBtn" class="title-guide" type="button" title="出行提示与参考主线" aria-label="出行提示与参考主线" aria-haspopup="dialog" hidden></button>
+      </div>
       <div class="meta"><span id="city"></span><span id="source"></span></div>
-      <details class="map-notice" id="notice" hidden><summary></summary><ul></ul></details>
-      <details class="map-route" id="routeNotes" hidden><summary></summary><ol></ol></details>
       <div class="stats" id="stats"></div>
       <div class="side-top">
         <div class="side-actions">
@@ -64,6 +65,25 @@
     <button id="collectionConfirm" class="primary-btn" type="button">加入</button>
   </div>
 </dialog>
+<dialog id="guideDialog" class="guide-dialog" aria-labelledby="guideTitle">
+  <div class="guide-head">
+    <div>
+      <h3 id="guideTitle">出行提示与参考主线</h3>
+      <p class="guide-sub" id="guideSub"></p>
+    </div>
+    <button id="guideClose" class="guide-close" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="guide-body">
+    <section id="guideNoticeSection">
+      <h4>出行提示</h4>
+      <ul id="guideNotice"></ul>
+    </section>
+    <section id="guideRouteSection">
+      <h4>参考主线 <span>约 30–40 天，可截取</span></h4>
+      <ol id="guideRoute"></ol>
+    </section>
+  </div>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="assets/core.js?v=4"></script>
@@ -73,7 +93,7 @@
 <script src="assets/qr-render.js?v=3"></script>
 <script src="assets/share-data.js?v=13"></script>
 <script src="assets/share-link.js?v=3"></script>
-<script src="assets/icons.js?v=2"></script>
+<script src="assets/icons.js?v=3"></script>
 <script src="assets/categories.js?v=7"></script>
 <script src="assets/manual-place.js?v=1"></script>
 <script src="assets/place-data.js?v=5"></script>
@@ -86,6 +106,6 @@
 <script src="assets/map-gestures.js?v=2"></script>
 <script src="assets/geolocate.js?v=2"></script>
 <script src="assets/map-base.js?v=2"></script>
-<script src="assets/map.js?v=41"></script>
+<script src="assets/map.js?v=42"></script>
 </body>
 </html>
