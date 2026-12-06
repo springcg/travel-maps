@@ -2,8 +2,8 @@
 (() => {
   'use strict';
 
-  const { esc, $, $$, hasCoord } = window.TravelCore;
-  const { CAT_ORDER, catSlug, pinHtml } = window.TravelCategories;
+  const { esc, $, $$, hasCoord, filterChip, spatialOrder } = window.TravelCore;
+  const { CAT_ORDER, CAT_ICON, catSlug, legendIcon, pinHtml } = window.TravelCategories;
   const { amapUrl } = window.TravelData;
 
   const LIB = window.TravelLibrary;
@@ -26,55 +26,60 @@
   };
 
   let map = null;
+  let sheet = null;
   let searchTimer = 0;
 
-  function sourceTag(title) {
-    return `<span class="all-tag">${esc(title)}</span>`;
+  const GROUPS_KEY = 'allplaces:collapsed';
+  const collapsedGroups = new Set();
+  try {
+    JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]').forEach((key) => collapsedGroups.add(key));
+  } catch (err) {}
+
+  if (window.TravelSheet) {
+    sheet = window.TravelSheet.create({
+      sidebar: document.getElementById('sidebar'),
+      handle: document.getElementById('sheetBar'),
+      onLayout: () => { if (map) setTimeout(() => map.invalidateSize(), 80); },
+    });
   }
 
   function collectionTags(cols) {
     return window.TravelCollectionsUI.chips(cols);
   }
 
-  function starLabel(count) {
-    return window.TravelCollectionsUI.starLabel(count);
+  function starLabel(count, collected) {
+    return window.TravelCollectionsUI.starLabel(count, collected);
   }
 
   function numbersFor(places) {
-    const groups = new Map();
-    places.forEach((place) => {
-      const title = (place.sources || [])[0]?.title || place.city || '未分类攻略';
-      if (!groups.has(title)) groups.set(title, []);
-      groups.get(title).push(place);
-    });
     const numbers = new Map();
-    let n = 1;
-    groups.forEach((items) => items.forEach((place) => {
-      numbers.set(place.placeId, n);
-      n += 1;
-    }));
+    spatialOrder(places).forEach((place, index) => {
+      numbers.set(place.placeId, index + 1);
+    });
     return numbers;
   }
 
   function placeRow(place) {
     const cols = LIB.collectionsOf(place.placeId);
+    const real = LIB.realCollectionsOf(place.placeId);
     const amap = amapUrl(place);
-    const srcs = (place.sources || []).slice(1).map((s) => sourceTag(s.title)).join('');
-    const sub = [place.category || '其他', place.subtype, place.address].filter(Boolean).map(esc).join(' · ');
     const no = state.numbers.get(place.placeId);
-    const manual = place.manual ? '<span class="manual-tag">手动添加</span>' : '';
-    return `<article class="all-row" data-pid="${esc(place.placeId)}">
-      <span class="all-no" style="background:var(--${catSlug(place.category)})">${no || ''}</span>
-      <div class="all-row-main">
-        <strong>${esc(place.name)}</strong>${manual}
-        <small>${sub || '暂无地址'}</small>
-        <div class="all-tags"><span class="all-src-tags">${srcs}</span><span class="all-col-tags">${collectionTags(cols)}</span></div>
-      </div>
-      <div class="all-row-actions">
-        <button class="mark${cols.length ? ' done' : ''}" type="button" data-act="collect" title="收藏到收藏夹">${starLabel(cols.length)}</button>
-        ${amap ? `<a class="pl-btn" href="${esc(amap)}" target="_blank" rel="noopener" title="在高德打开">高德</a>` : ''}
-      </div>
-    </article>`;
+    const stored = LIB.get().places[place.placeId];
+    const manual = (place.manual || (stored && stored.manual) ? '<span class="manual-tag">手动添加</span>' : '')
+      + (place.imported || (stored && stored.imported) ? '<span class="import-tag">来自导入</span>' : '');
+    const sub = [place.category || '其他', place.subtype, place.address || place.adname]
+      .filter(Boolean).map(esc).join(' · ');
+    return `<div class="spot-row" data-pid="${esc(place.placeId)}">
+      <button class="spot" type="button">
+        ${pinHtml(place, no ? { number: no } : undefined)}
+        <span class="spot-text">
+          <strong>${no ? `<span class="spot-no">${no}</span>` : ''}${esc(place.name)}${manual}</strong>
+          <small>${sub || '暂无地址'}</small>
+        </span>
+      </button>
+      <button class="mark${cols.length ? ' done' : ''}" type="button" data-act="collect" title="收藏到收藏夹">${starLabel(real.length, cols.length > 0)}</button>
+      ${amap ? `<a class="amap-mini" href="${esc(amap)}" target="_blank" rel="noopener" title="在高德打开">高德</a>` : ''}
+    </div>`;
   }
 
   function popupHtml(place) {
@@ -103,7 +108,7 @@
   }
 
   function renderList(places) {
-    const wrap = $('#allList');
+    const wrap = $('#groups');
     if (!places.length) {
       wrap.innerHTML = '<div class="all-empty">没有匹配的地点。<span>换个关键词，或取消类型筛选。</span></div>';
       return;
@@ -114,22 +119,53 @@
       if (!groups.has(title)) groups.set(title, []);
       groups.get(title).push(place);
     });
-    wrap.innerHTML = [...groups.entries()].map(([title, items]) => `<section class="all-group">
-      <div class="all-group-head"><h2>${esc(title)}</h2><span>${items.length} 个</span></div>
-      ${items.map(placeRow).join('')}
-    </section>`).join('');
+    wrap.innerHTML = [...groups.entries()].map(([title, items], index) => {
+      const sorted = items.sort((a, b) => (
+        (state.numbers.get(a.placeId) ?? Infinity) - (state.numbers.get(b.placeId) ?? Infinity)
+      ));
+      const key = esc(title);
+      const collapsed = collapsedGroups.has(title);
+      const listId = `all-group-${index}`;
+      const action = collapsed ? '展开地点列表' : '收起地点列表';
+      return `<section class="group" data-gkey="${key}">
+      <h2><button type="button" class="group-toggle" aria-expanded="${!collapsed}" aria-controls="${listId}" aria-label="${action}：${key}" title="${action}：${key}">
+        <span class="g-name">${legendIcon('maki:monument', 'other')}${key}</span>
+        <span class="g-right"><em>${sorted.length}</em><span class="chev" aria-hidden="true"></span></span>
+      </button></h2>
+      <div class="group-list" id="${listId}"${collapsed ? ' hidden' : ''}>
+        ${sorted.map(placeRow).join('')}
+      </div>
+    </section>`;
+    }).join('');
 
-    $$('.all-row', wrap).forEach((row) => {
+    $$('.group-toggle', wrap).forEach((toggle) => {
+      toggle.addEventListener('click', () => {
+        const group = toggle.closest('.group');
+        const list = group.querySelector('.group-list');
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        list.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        const action = open ? '收起地点列表' : '展开地点列表';
+        const title = group.dataset.gkey;
+        toggle.title = `${action}：${title}`;
+        toggle.setAttribute('aria-label', toggle.title);
+        if (open) collapsedGroups.delete(title);
+        else collapsedGroups.add(title);
+        try {
+          localStorage.setItem(GROUPS_KEY, JSON.stringify([...collapsedGroups]));
+        } catch (err) {}
+      });
+    });
+
+    $$('.spot-row', wrap).forEach((row) => {
       const place = state.byId.get(row.dataset.pid);
       if (!place) return;
-      row.addEventListener('click', (ev) => {
-        if (ev.target.closest('button, a')) return;
-        locate(place);
-      });
+      row.querySelector('.spot')?.addEventListener('click', () => locate(place));
       row.querySelector('[data-act="collect"]')?.addEventListener('click', (ev) => {
         ev.stopPropagation();
         openDialog(place);
       });
+      row.querySelector('.amap-mini')?.addEventListener('click', (ev) => ev.stopPropagation());
     });
   }
 
@@ -169,7 +205,11 @@
     const places = state.visible;
     const located = places.filter(hasCoord).length;
     const collected = places.filter((p) => LIB.collectionsOf(p.placeId).length > 0).length;
-    $('#allMeta').textContent = `${places.length} 个地点 · ${located} 个已定位${collected ? ` · ${collected} 个已收藏` : ''}`;
+    $('#allMeta').innerHTML = `<span class="chip"><b>${places.length}</b> 个地点</span>`
+      + `<span class="chip"><b>${located}</b> 个已定位</span>`
+      + (collected ? `<span class="chip"><b>${collected}</b> 个已收藏</span>` : '');
+    const mini = document.getElementById('sheetMini');
+    if (mini) mini.textContent = `${places.length} 个地点`;
   }
 
   function render({ fit = false } = {}) {
@@ -181,17 +221,16 @@
   }
 
   function updateRowMarks() {
-    $$('.all-row').forEach((row) => {
+    $$('.spot-row').forEach((row) => {
       const place = state.byId.get(row.dataset.pid);
       if (!place) return;
       const cols = LIB.collectionsOf(place.placeId);
+      const real = LIB.realCollectionsOf(place.placeId);
       const btn = row.querySelector('[data-act="collect"]');
       if (btn) {
         btn.classList.toggle('done', cols.length > 0);
-        btn.innerHTML = starLabel(cols.length);
+        btn.innerHTML = starLabel(real.length, cols.length > 0);
       }
-      const tags = row.querySelector('.all-col-tags');
-      if (tags) tags.innerHTML = collectionTags(cols);
       const marker = state.markerById.get(place.placeId);
       if (marker && marker.isPopupOpen()) {
         const el = marker.getPopup()?.getElement();
@@ -226,14 +265,24 @@
     });
     const cats = CAT_ORDER.filter((c) => counts.has(c))
       .concat([...counts.keys()].filter((c) => !CAT_ORDER.includes(c)));
-    $('#allCats').innerHTML = cats.map((cat) => `<button class="all-cat" type="button" data-cat="${esc(cat)}">
-      <i style="background:var(--${catSlug(cat)})"></i>${esc(cat)} <b>${counts.get(cat)}</b>
-    </button>`).join('');
-    $$('.all-cat').forEach((btn) => btn.addEventListener('click', () => {
+    $('#allCats').innerHTML = filterChip({
+      label: '全部',
+      count: state.places.length,
+      active: !state.cats.size,
+      attrs: { 'data-cat': '' },
+    }) + cats.map((cat) => filterChip({
+      label: cat,
+      count: counts.get(cat),
+      active: state.cats.has(cat),
+      icon: legendIcon(CAT_ICON[cat] || 'maki:marker', catSlug(cat)),
+      attrs: { 'data-cat': cat },
+    })).join('');
+    $$('#allCats [data-cat]').forEach((btn) => btn.addEventListener('click', () => {
       const cat = btn.dataset.cat;
-      if (state.cats.has(cat)) state.cats.delete(cat);
+      if (!cat) state.cats.clear();
+      else if (state.cats.has(cat)) state.cats.delete(cat);
       else state.cats.add(cat);
-      btn.classList.toggle('on', state.cats.has(cat));
+      renderCategories();
       render({ fit: true });
     }));
   }
@@ -250,10 +299,13 @@
   }
 
   function setupMap() {
-    const created = window.TravelMapBase.create('allMap', {
+    const created = window.TravelMapBase.create('map', {
       center: [35, 105],
       zoom: 4,
       geolocate: true,
+      geoOptions: {
+        onLocate: () => { if (sheet && window.TravelCore.isMobileLayout()) sheet.set('peek'); },
+      },
     });
     map = created ? created.map : null;
   }
@@ -275,9 +327,11 @@
     if (state.cats.size) parts.push([...state.cats].join('、'));
     if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
     const title = parts.join(' · ');
-    const label = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = '导出中…';
+    const label = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '导出中…';
+    }
     try {
       const data = window.TravelExport.fromPlaces(state.visible, {
         title,
@@ -287,8 +341,10 @@
     } catch (err) {
       alert('导出失败：' + err.message);
     } finally {
-      btn.disabled = false;
-      btn.textContent = label;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
     }
   }
 
@@ -304,8 +360,13 @@
     renderSourceSelect();
     renderCategories();
     render({ fit: true });
-    const exportBtn = $('#exportHtml');
-    if (exportBtn) exportBtn.addEventListener('click', () => exportCurrent(exportBtn));
+    if (window.TravelShare) {
+      TravelShare.bind('#shareDataBtn', {
+        htmlExport: () => exportCurrent(null),
+        htmlLabel: '导出当前地点 HTML',
+        htmlNote: '把当前筛选出的地点打包成单文件网页，发给朋友可以直接打开。',
+      });
+    }
     $('#allSearch').addEventListener('input', (ev) => {
       const value = ev.target.value;
       window.clearTimeout(searchTimer);

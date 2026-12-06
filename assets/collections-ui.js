@@ -7,7 +7,7 @@
   let current = null;
 
   function ensureDefault(lib) {
-    if (!lib.collections().length) lib.createCollection(DEFAULT_NAME);
+    if (!lib.collections().some((c) => lib.isDefaultCollection(c))) lib.defaultCollection();
     return lib.collections();
   }
 
@@ -18,22 +18,25 @@
     ).join('');
   }
 
-  function starLabel(count) {
-    if (!count) return '☆';
+  function starLabel(count, collected) {
+    const done = collected === undefined ? count > 0 : collected;
+    if (!done) return '☆';
     return `★${count > 1 ? `<span class="mark-count">${count}</span>` : ''}`;
   }
 
   function listHtml(lib, place, opts) {
     const popover = !!(opts && opts.variant === 'popover');
     const member = new Set(lib.collectionsOf(place).map((c) => c.id));
-    return lib.collections().map((c) =>
-      `<label class="${popover ? 'cp-opt' : 'col-opt'}">`
-      + `<input type="checkbox" value="${esc(c.id)}" data-col="${esc(c.id)}"${member.has(c.id) ? ' checked' : ''}>`
-      + `<i class="${popover ? 'cp-dot' : ''}" style="background:${esc(c.color)}"></i>`
-      + `<span>${esc(c.name)}</span>`
-      + `<${popover ? 'em' : 'b'}>${(c.poi_ids || []).length}</${popover ? 'em' : 'b'}>`
-      + '</label>'
-    ).join('');
+    return lib.collections()
+      .filter((c) => c.name !== DEFAULT_NAME)
+      .map((c) =>
+        `<label class="${popover ? 'cp-opt' : 'col-opt'}">`
+        + `<input type="checkbox" value="${esc(c.id)}" data-col="${esc(c.id)}"${member.has(c.id) ? ' checked' : ''}>`
+        + `<i class="${popover ? 'cp-dot' : ''}" style="background:${esc(c.color)}"></i>`
+        + `<span>${esc(c.name)}</span>`
+        + `<${popover ? 'em' : 'b'}>${(c.poi_ids || []).length}</${popover ? 'em' : 'b'}>`
+        + '</label>'
+      ).join('');
   }
 
   function bindList(host, opts) {

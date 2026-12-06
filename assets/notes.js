@@ -59,6 +59,77 @@
     } catch (e) { return false; }
   }
 
+  async function getAll() {
+    const db = await openDB();
+    if (db) {
+      return new Promise((resolve) => {
+        try {
+          const req = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve([]);
+        } catch (e) { resolve([]); }
+      });
+    }
+    const out = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(LS_PREFIX)) continue;
+      try {
+        const note = JSON.parse(localStorage.getItem(key) || 'null');
+        if (note && note.id) out.push(note);
+      } catch (e) {}
+    }
+    return out;
+  }
+
+  function mergeImages(a, b) {
+    const seen = new Set();
+    return [...(a || []), ...(b || [])].filter((img) => {
+      if (!img || !img.data || seen.has(img.data)) return false;
+      seen.add(img.data);
+      return true;
+    });
+  }
+
+  async function putMany(notes) {
+    const list = Array.isArray(notes) ? notes.filter((n) => n && n.id) : [];
+    if (!list.length) return true;
+    const merged = [];
+    for (const note of list) {
+      const prev = await readNote(note.id);
+      if (!prev) { merged.push(note); continue; }
+      const text = [prev.text, note.text]
+        .filter(Boolean)
+        .filter((value, index, arr) => arr.indexOf(value) === index)
+        .join('\n\n');
+      merged.push({
+        id: note.id,
+        text,
+        images: mergeImages(prev.images, note.images),
+        updated: Date.now(),
+      });
+    }
+    const db = await openDB();
+    if (db) {
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(STORE, 'readwrite');
+          const store = tx.objectStore(STORE);
+          merged.forEach((note) => store.put(note));
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+          tx.onabort = () => resolve(false);
+        } catch (e) { resolve(false); }
+      });
+    }
+    let ok = true;
+    merged.forEach((note) => {
+      try { localStorage.setItem(LS_PREFIX + note.id, JSON.stringify(note)); }
+      catch (e) { ok = false; }
+    });
+    return ok;
+  }
+
   function compress(file) {
     return new Promise((resolve, reject) => {
       if (!file.type || !file.type.startsWith('image/')) {
@@ -238,5 +309,5 @@
     });
   }
 
-  window.PlaceNotes = { mount };
+  window.PlaceNotes = { mount, getAll, putMany };
 })();

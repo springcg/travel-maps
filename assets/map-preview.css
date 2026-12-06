@@ -1,0 +1,31 @@
+/* 共用地图缩略图：高德瓦片 + 点位层。地图库与首页共用。 */
+.map-preview{position:relative;overflow:hidden;height:138px;border-bottom:1px solid #e6dfd2;
+  background-color:#ece4d4;
+  background-image:
+    radial-gradient(circle at 82% 16%,rgba(201,111,74,.16),transparent 34%),
+    radial-gradient(circle at 12% 88%,rgba(31,111,107,.13),transparent 38%),
+    repeating-linear-gradient(0deg,transparent 0 23px,rgba(31,45,51,.045) 23px 24px),
+    repeating-linear-gradient(90deg,transparent 0 23px,rgba(31,45,51,.045) 23px 24px)}
+.map-preview::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:linear-gradient(180deg,rgba(255,253,248,.2),transparent 30%,rgba(31,45,51,.035))}
+.map-preview.has-basemap::after{background:linear-gradient(180deg,rgba(255,253,248,.12),transparent 38%,rgba(31,45,51,.06))}
+.mp-tiles{position:absolute;inset:0;z-index:0;overflow:hidden;background:#e7e0d2}
+.mp-tiles img{position:absolute;width:256px;height:256px;max-width:none;pointer-events:none;
+  user-select:none;-webkit-user-drag:none}
+.map-preview.has-basemap .mp-tiles img{filter:saturate(.68) contrast(.94) brightness(1.04)}
+.mp-svg{position:absolute;inset:0;width:100%;height:100%;z-index:2;transition:transform .3s ease}
+.map-tile:hover .mp-svg,.hero-card:hover .mp-svg,.home-card:hover .mp-svg{transform:scale(1.035)}
+.mp-city,.mp-date{position:absolute;z-index:3;top:10px;font-size:10.5px;line-height:1.4;
+  padding:3px 8px;border-radius:999px;background:rgba(255,253,248,.9);border:1px solid rgba(222,211,192,.9)}
+.mp-city{left:10px;color:#1f6f6b;font-weight:700;letter-spacing:.04em}
+.mp-date{right:10px;color:#6b7280;font-weight:600}
+.mp-attrib{display:none;position:absolute;right:6px;bottom:4px;z-index:3;pointer-events:none;
+  font-size:8.5px;line-height:1.3;color:#5c676b;background:rgba(255,253,248,.74);
+  border-radius:3px;padding:1px 4px}
+.map-preview.has-basemap .mp-attrib{display:block}
+.mp-empty{position:absolute;inset:0;z-index:2;display:grid;place-items:center;font-size:11px;color:#948b7b}
+.map-preview.has-preview .mp-empty{display:none}
+@media (prefers-reduced-motion:reduce){
+  .mp-svg{transition:none}
+  .map-tile:hover .mp-svg,.hero-card:hover .mp-svg,.home-card:hover .mp-svg{transform:none}
+}

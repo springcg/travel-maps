@@ -2,13 +2,13 @@
 (function (global) {
   'use strict';
 
-  const { num } = global.TravelCore;
+  const { num, spatialOrder } = global.TravelCore;
   const FILL_FIELDS = ['address', 'adname', 'category', 'subtype', 'note', 'poi_id', 'display_name', 'original_name'];
 
   function amapUrl(place, opts) {
     if (!place) return '';
     const native = !opts || opts.native !== false ? 1 : 0;
-    if (place.poi_id) {
+    if (place.poi_id && !place.manual) {
       return `https://uri.amap.com/poidetail?poiid=${encodeURIComponent(place.poi_id)}&src=travel-viewer&callnative=${native}`;
     }
     if (Number.isFinite(place.lng) && Number.isFinite(place.lat)) {
@@ -46,14 +46,46 @@
         titles.set(meta.id, title);
         const city = doc.city || meta.city || '';
 
+        const flat = [];
+        (doc.groups || []).forEach((group) => {
+          (group.entries || []).forEach((entry) => {
+            if (entry && entry.name) flat.push(entry);
+          });
+        });
+        let ordered = flat;
+        const routeOrder = Array.isArray(doc.route && doc.route.order) ? doc.route.order : [];
+        if (routeOrder.length) {
+          const byId = new Map(flat.map((entry) => [placeKey(entry), entry]));
+          const used = new Set();
+          const head = [];
+          routeOrder.forEach((id) => {
+            const entry = byId.get(String(id));
+            if (entry && !used.has(String(id))) {
+              head.push(entry);
+              used.add(String(id));
+            }
+          });
+          ordered = head.concat(flat.filter((entry) => !used.has(placeKey(entry))));
+        } else {
+          ordered = spatialOrder(flat);
+        }
+        const guideNoById = new Map(ordered.map((entry, index) => [placeKey(entry), index + 1]));
+
         (doc.groups || []).forEach((group, gi) => {
           (group.entries || []).forEach((entry, ei) => {
             if (!entry || !entry.name) return;
             const id = placeKey(entry);
+            const guideNo = guideNoById.get(id) || null;
             const source = { id: meta.id, title };
             const found = places.get(id);
             if (found) {
               if (!found.sources.some((s) => s.id === meta.id)) found.sources.push(source);
+              found.guide_nos[meta.id] = guideNo;
+              if (!Number.isFinite(found.guide_no) || mi < (found._guideMi ?? Infinity)) {
+                found.guide_no = guideNo;
+                found.guide_map = meta.id;
+                found._guideMi = mi;
+              }
               FILL_FIELDS.forEach((key) => {
                 if ((found[key] == null || found[key] === '') && entry[key] != null && entry[key] !== '') {
                   found[key] = entry[key];
@@ -72,6 +104,10 @@
               lat: num(entry.lat),
               city: entry.city || city,
               sources: [source],
+              guide_no: guideNo,
+              guide_map: meta.id,
+              guide_nos: { [meta.id]: guideNo },
+              _guideMi: mi,
               _ord: [mi, gi, ei],
             }));
           });

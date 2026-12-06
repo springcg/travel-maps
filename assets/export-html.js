@@ -25,6 +25,10 @@
     return null;
   }
 
+  async function siteUrl() {
+    return siteBase(await loadMeta()) || '';
+  }
+
   async function fetchText(url) {
     const res = await fetch(url, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`读取 ${url} 失败（HTTP ${res.status}）`);
@@ -171,21 +175,28 @@
     });
   }
 
-  function fromRoute(col, resolvePlace, opts) {
+  function fromRoute(route, opts) {
     const found = opts || {};
-    const order = col && col.route && Array.isArray(col.route.order) ? col.route.order : [];
-    const places = order.map(resolvePlace).filter(Boolean);
-    const located = places.filter((place) => Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng)));
-    const title = found.title || (col ? col.name : '路线');
+    const title = found.title || (route && route.name) || '我的路线';
+    const entries = ((route && route.entries) || []).map((entry) => ({
+      ...entry,
+      id: entry.placeId,
+      placeId: entry.placeId,
+    }));
+    const city = found.city || (entries.find((entry) => entry.city) || {}).city || '';
+    const ids = new Set(entries.map((entry) => entry.placeId));
+    const order = Array.isArray(route && route.order)
+      ? route.order.filter((id) => ids.has(id))
+      : entries.map((entry) => entry.placeId);
     return buildData({
       title,
-      city: found.city || '',
-      source: found.source || '我的收藏 · 路线',
-      groups: [{ title, category: '其他', key: `route:${col ? col.id : ''}`, places: located }],
+      city,
+      source: found.source || '我的路线',
+      groups: [{ title, category: '其他', key: `route:${route ? route.id : ''}`, places: entries }],
       groupMode: 'route',
-      id: found.id,
+      id: found.id || `route-${route ? route.id : Date.now()}`,
       generated: found.generated,
-      route: { color: (col && col.color) || '#1f6f6b', title },
+      route: { color: (route && route.color) || '#1f6f6b', title, order },
     });
   }
 
@@ -279,7 +290,7 @@
       html = html.replace(/href="\.\/"/g, () => `href="${base}"`);
       html = html.replace(/href="(maps|collections|places|map)\.html([^"]*)"/g, (all, page, rest) => `href="${base}${page}.html${rest}"`);
     }
-    html = html.replace('</head>', () => '<style>#exportHtml{display:none!important}</style>\n</head>');
+    html = html.replace('</head>', () => '<style>#shareDataBtn{display:none!important}</style>\n</head>');
 
     html = await inlineStyles(html, templateUrl);
     html = await inlineScripts(html, templateUrl);
@@ -289,5 +300,5 @@
     return { title: doc.title, groups: doc.stats.groups, total: doc.stats.total };
   }
 
-  global.TravelExport = { buildData, fromCollections, fromRoute, fromPlaces, download, siteBase };
+  global.TravelExport = { buildData, fromCollections, fromRoute, fromPlaces, download, siteBase, loadMeta, siteUrl };
 })(window);

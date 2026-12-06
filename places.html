@@ -2,54 +2,68 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>所有地点</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=22">
+<link rel="stylesheet" href="assets/style.css?v=61">
 </head>
 <body class="allplaces">
-<header class="all-head">
-  <div class="page-nav">
-    <a class="backlink" href="maps.html">← 地图库</a>
-    <nav class="page-links">
-      <a class="page-link active" href="places.html">所有地点</a>
-      <a class="page-link" href="collections.html">我的收藏</a>
-    </nav>
-  </div>
-  <div class="eyebrow">ALL PLACES</div>
-  <h1>所有地点</h1>
-  <p class="all-sub">汇总所有攻略地图里的地点，可以按名称、地址、类型或来源攻略检索。</p>
-  <div class="all-controls">
-    <input id="allSearch" class="search" type="search" placeholder="搜索地点、地址、类型、来源…" autocomplete="off">
-    <select id="allSource" class="all-select" aria-label="按来源攻略筛选"></select>
-    <button id="exportHtml" class="tool-btn" type="button">导出 HTML</button>
-  </div>
-  <div id="allCats" class="all-cats"></div>
-  <div class="all-meta" id="allMeta">加载中…</div>
-</header>
-<main class="all-main">
-  <section class="all-list-wrap">
-    <div id="allList" class="all-list"></div>
-  </section>
-  <div class="all-map-wrap">
-    <div id="allMap"></div>
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sheet-bar" id="sheetBar" role="button" tabindex="0" aria-label="展开或收起地点列表">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <span class="sheet-mini" id="sheetMini"></span>
+    </div>
+    <header class="side-head">
+      <nav class="work-tabs side-tabs" aria-label="地图库分区">
+        <a class="work-tab" href="maps.html">全部地图</a>
+        <a class="work-tab" href="maps.html?tab=collections">我的收藏</a>
+        <a class="work-tab" href="maps.html?tab=routes">我的路线</a>
+      </nav>
+      <div class="eyebrow">ALL PLACES</div>
+      <h1>所有地点</h1>
+      <div class="stats" id="allMeta">加载中…</div>
+      <div class="tool-row">
+        <a class="tool-btn" href="collections.html">我的收藏</a>
+        <button id="shareDataBtn" class="tool-btn" type="button">分享与数据</button>
+      </div>
+      <div class="search-row">
+        <input id="allSearch" class="search" type="search" placeholder="搜索地点、地址、类型…" autocomplete="off">
+        <select id="allSource" class="all-select" aria-label="按来源攻略筛选"></select>
+      </div>
+      <div id="allCats" class="legend" role="group" aria-label="按类别筛选"></div>
+    </header>
+    <div id="groups"></div>
+    <footer class="foot"><span>地点来自所有公开攻略地图 · 收藏保存在本机浏览器</span></footer>
+  </aside>
+  <div class="map-wrap">
+    <div class="map-topbar">
+      <a class="map-back" href="maps.html">← 地图库</a>
+      <span class="map-city">所有地点</span>
+    </div>
+    <div id="map"></div>
     <button id="locateBtn" class="locate-btn" type="button">定位我</button>
     <div id="geoMsg" class="geo-msg" hidden></div>
   </div>
-</main>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="assets/core.js?v=1"></script>
-<script src="assets/library.js?v=7"></script>
+<script src="assets/core.js?v=3"></script>
+<script src="assets/library.js?v=19"></script>
+<script src="assets/notes.js?v=2"></script>
+<script src="assets/qrcode.js?v=1"></script>
+<script src="assets/qr-render.js?v=1"></script>
+<script src="assets/share-data.js?v=8"></script>
 <script src="assets/icons.js?v=1"></script>
-<script src="assets/categories.js?v=3"></script>
-<script src="assets/place-data.js?v=1"></script>
-<script src="assets/collections-ui.js?v=1"></script>
-<script src="assets/export-html.js?v=4"></script>
-<script src="assets/popup.js?v=2"></script>
+<script src="assets/categories.js?v=5"></script>
+<script src="assets/place-data.js?v=4"></script>
+<script src="assets/collections-ui.js?v=2"></script>
+<script src="assets/export-html.js?v=9"></script>
+<script src="assets/popup.js?v=3"></script>
+<script src="assets/sheet.js?v=1"></script>
 <script src="assets/map-gestures.js?v=1"></script>
 <script src="assets/geolocate.js?v=2"></script>
 <script src="assets/map-base.js?v=2"></script>
-<script src="assets/places.js?v=10"></script>
+<script src="assets/places.js?v=15"></script>
 </body>
 </html>

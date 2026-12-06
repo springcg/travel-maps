@@ -1,4 +1,4 @@
-/* 对外页面：复制 JSON 模板、首页最近地图。 */
+/* 对外页面：首页真实地图预览、最近地图，教程/分享页复制按钮。 */
 (function () {
   'use strict';
 
@@ -37,25 +37,198 @@
     setTimeout(() => { btn.textContent = label; }, 1600);
   });
 
-  const latest = document.getElementById('latestMaps');
-  if (!latest) return;
-  const section = latest.closest('[data-latest]');
+  const guideToc = document.querySelector('.guide-toc');
+
+  function setupGuideToc() {
+    const links = [...guideToc.querySelectorAll('a[href^="#"]')];
+    const targets = links
+      .map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))))
+      .filter(Boolean);
+    if (!targets.length) return;
+    const nav = guideToc.querySelector('nav');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let active = '';
+    let ticking = false;
+
+    function update() {
+      const line = window.scrollY + window.innerHeight * 0.3;
+      let id = targets[0].id;
+      targets.forEach((el) => {
+        if (el.getBoundingClientRect().top + window.scrollY <= line) id = el.id;
+      });
+      if (id === active) return;
+      active = id;
+      links.forEach((a) => a.classList.toggle('active', a.hash === `#${id}`));
+      if (!nav || !window.matchMedia('(max-width: 900px)').matches) return;
+      if (nav.scrollWidth <= nav.clientWidth) return;
+      const current = links.find((a) => a.classList.contains('active'));
+      if (!current) return;
+      const navRect = nav.getBoundingClientRect();
+      const linkRect = current.getBoundingClientRect();
+      nav.scrollTo({
+        left: nav.scrollLeft + linkRect.left - navRect.left - (nav.clientWidth - linkRect.width) / 2,
+        behavior: reduceMotion ? 'auto' : 'smooth',
+      });
+    }
+
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => { update(); ticking = false; });
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    update();
+  }
+
+  if (guideToc) setupGuideToc();
+
+  const heroHost = document.getElementById('heroMap');
+  const heroCanvas = document.getElementById('heroMapCanvas');
+  const latestHost = document.getElementById('latestMaps');
+  const latestSection = document.getElementById('latestSection');
+  const Preview = window.TravelMapPreview;
+  if (!heroHost || !heroCanvas || !latestHost || !Preview) return;
+
+  let featured = null;
+  let heroSize = '';
+  let resizeTimer = null;
+
+  function mapTitle(meta) {
+    if (meta.title && meta.title !== meta.id) return meta.title;
+    return meta.city ? `${meta.city}攻略地图` : meta.id;
+  }
+
+  function entriesOf(doc) {
+    const out = [];
+    (doc.groups || []).forEach((group) => {
+      (group.entries || []).forEach((entry) => {
+        const normalized = Preview.normalizeEntry(entry);
+        if (normalized) out.push(normalized);
+      });
+    });
+    return out;
+  }
+
+  async function loadDoc(id) {
+    const res = await fetch(`data/maps/${encodeURIComponent(id)}.json`, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  function pickFeatured(items) {
+    const compact = items.filter((item) => item.entries.length >= 4
+      && Preview.farthestKm(item.entries) <= Preview.REAL_MAP_MAX_KM);
+    const pool = compact.length ? compact : items.filter((item) => item.entries.length);
+    return pool.sort((a, b) => b.entries.length - a.entries.length)[0] || null;
+  }
+
+  function heroFallback() {
+    const layer = document.getElementById('heroMapLayer');
+    if (layer) layer.innerHTML = '<span class="mp-empty">地图预览暂时不可用，去地图库看看吧</span>';
+    const city = document.getElementById('heroCity');
+    if (city) city.textContent = '地图库';
+    const meta = document.getElementById('heroMeta');
+    if (meta) meta.textContent = '';
+    const title = document.getElementById('heroTitle');
+    if (title) title.textContent = '打开地图库';
+    heroHost.href = 'maps.html';
+  }
+
+  function renderHero() {
+    if (!featured) return;
+    const rect = heroCanvas.getBoundingClientRect();
+    const width = Math.max(280, Math.round(rect.width));
+    const height = Math.max(220, Math.round(rect.height));
+    const size = `${width}x${height}`;
+    if (size === heroSize) return;
+    heroSize = size;
+
+    const meta = featured.meta;
+    const layers = Preview.layers(featured.entries, {
+      width,
+      height,
+      pad: 28,
+      radius: 5.4,
+      eager: true,
+      routeOrder: featured.doc.route && featured.doc.route.order,
+      routeColor: featured.doc.route && featured.doc.route.color,
+      catSlug: featured.doc.cat_slug,
+    });
+    const layer = document.getElementById('heroMapLayer');
+    if (!layer) return;
+    if (layers.svg) {
+      layer.innerHTML = layers.html;
+      heroCanvas.classList.add('has-preview');
+      heroCanvas.classList.toggle('has-basemap', !!layers.tiles);
+    } else {
+      layer.innerHTML = '<span class="mp-empty">这张地图没有可预览的坐标</span>';
+      heroCanvas.classList.remove('has-preview', 'has-basemap');
+    }
+    heroHost.href = `map.html?id=${encodeURIComponent(meta.id)}`;
+    heroHost.setAttribute('aria-label', `打开地图：${mapTitle(meta)}`);
+    const city = document.getElementById('heroCity');
+    if (city) city.textContent = meta.city || '地图库';
+    const metaEl = document.getElementById('heroMeta');
+    if (metaEl) {
+      metaEl.textContent = `${featured.entries.length || meta.count || 0} 个地点`
+        + (meta.date ? ` · ${meta.date.slice(5)}` : '');
+    }
+    const title = document.getElementById('heroTitle');
+    if (title) title.textContent = mapTitle(meta);
+  }
+
+  function renderLatest(items) {
+    latestHost.innerHTML = items.map((item) => {
+      const meta = item.meta;
+      const layers = Preview.layers(item.entries, {
+        eager: true,
+        routeOrder: item.doc.route && item.doc.route.order,
+        routeColor: item.doc.route && item.doc.route.color,
+        catSlug: item.doc.cat_slug,
+      });
+      const cats = (meta.categories || []).slice(0, 3).join(' · ');
+      return `<a class="home-card" href="map.html?id=${encodeURIComponent(meta.id)}">
+        <div class="map-preview${layers.svg ? ' has-preview' : ''}${layers.tiles ? ' has-basemap' : ''}" data-map-preview>
+          <span class="mp-city">${esc(meta.city || '未标注城市')}</span>
+          ${meta.date ? `<span class="mp-date">${esc(meta.date)}</span>` : ''}
+          ${layers.html || '<span class="mp-empty">暂无预览</span>'}
+        </div>
+        <div class="home-card-body">
+          <h3>${esc(mapTitle(meta))}</h3>
+          <p>${item.entries.length || meta.count || 0} 个地点${cats ? ` · ${esc(cats)}` : ''}</p>
+        </div>
+      </a>`;
+    }).join('');
+    if (latestSection) latestSection.hidden = !items.length;
+  }
+
   fetch('data/index.json', { cache: 'no-cache' })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((data) => {
-      const maps = ((data && data.maps) || []).filter((m) => !m.private).slice(0, 2);
-      if (!maps.length) return;
-      latest.innerHTML = maps.map((m) => {
-        const chips = (m.categories || []).slice(0, 5).map((c) => `<span>${esc(c)}</span>`).join('');
-        const title = m.title && m.title !== m.id ? m.title : (m.city ? `${m.city}攻略地图` : m.id);
-        return `<a class="map-card" href="map.html?id=${encodeURIComponent(m.id)}">
-          <div class="mc-top"><span>${esc(m.city || '未标注城市')}</span><span>${esc(m.date || '')}</span></div>
-          <h3>${esc(title)}</h3>
-          <p>${m.count || 0} 个地点 · ${m.groups || 0} 个分组${m.pending ? ` · ${m.pending} 个未定位` : ''}</p>
-          <div class="mc-chips">${chips}</div>
-        </a>`;
-      }).join('');
-      if (section) section.hidden = false;
+    .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+    .then(async (data) => {
+      const metas = ((data && data.maps) || []).filter((m) => !m.private && m.file).slice(0, 6);
+      const items = (await Promise.all(metas.map(async (meta) => {
+        try {
+          const doc = await loadDoc(meta.id);
+          return { meta, doc, entries: entriesOf(doc) };
+        } catch (err) {
+          return null;
+        }
+      }))).filter(Boolean);
+      if (!items.length) {
+        heroFallback();
+        return;
+      }
+      featured = pickFeatured(items);
+      renderHero();
+      renderLatest(items.slice(0, 3));
     })
-    .catch(() => {});
+    .catch(() => { heroFallback(); });
+
+  window.addEventListener('resize', () => {
+    if (!featured) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(renderHero, 180);
+  });
 })();

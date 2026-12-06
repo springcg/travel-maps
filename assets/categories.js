@@ -27,12 +27,17 @@
   }
 
   function pinHtml(place, opts) {
+    const o = opts || {};
     const ic = iconBody(place.icon || CAT_ICON[place.category || '其他']);
     const slug = place.cat || catSlug(place.category);
-    const number = opts && opts.number;
-    const badge = number ? `<b class="pin-no">${number}</b>` : '';
-    return `<span class="pin pin-${slug}">`
-      + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg>${badge}</span>`;
+    const light = o.light ? ' pin-light' : '';
+    const guide = o.number ? `<b class="pin-no">${o.number}</b>` : '';
+    const color = /^#[0-9a-f]{6}$/i.test(String(o.routeColor || '')) ? o.routeColor : '#1f6f6b';
+    const route = o.routeNumber
+      ? `<b class="pin-route-no" style="background:${color}">${o.routeNumber}</b>`
+      : '';
+    return `<span class="pin pin-${slug}${light}">`
+      + `<svg class="pin-glyph" viewBox="${ic.v}" aria-hidden="true">${ic.b}</svg>${guide}${route}</span>`;
   }
 
   global.TravelCategories = {

@@ -1,12 +1,12 @@
 /* 单张攻略地图：地图、列表、详情与收藏。 */
-const { esc, $, isMobileLayout } = window.TravelCore;
+const { esc, $, isMobileLayout, filterChip, spatialOrder } = window.TravelCore;
 const { pinHtml, legendIcon } = window.TravelCategories;
 const { amapUrl } = window.TravelData;
 const IS_MOBILE = window.TravelCore.isMobileDevice;
 
 const params = new URLSearchParams(location.search);
 const EMBEDDED_DATA = window.__MAP_DATA__ || null;
-const MAP_ID = window.__MAP_ID__ || params.get('id') || (EMBEDDED_DATA && EMBEDDED_DATA.id) || null;
+let MAP_ID = window.__MAP_ID__ || params.get('id') || (EMBEDDED_DATA && EMBEDDED_DATA.id) || null;
 const STANDALONE = !!window.__STANDALONE__;
 const GROUP_KEY = `travel-groups-collapsed:${MAP_ID}`;
 let collapsedGroups = new Set();
@@ -69,21 +69,24 @@ function updateCollectedStat() {
 function updateMarkButton(btn, e) {
   if (!btn) return;
   const cols = LIB ? LIB.collectionsOf(e) : [];
+  const real = LIB ? LIB.realCollectionsOf(e) : [];
   const done = cols.length > 0;
-  btn.innerHTML = window.TravelCollectionsUI.starLabel(cols.length);
+  btn.innerHTML = window.TravelCollectionsUI.starLabel(real.length, done);
   btn.classList.toggle('done', done);
-  btn.title = done ? `已收藏：${cols.map((c) => c.name).join('、')}` : '收藏到收藏夹';
-  btn.setAttribute('aria-label', done ? `已收藏在${cols.map((c) => c.name).join('、')}` : '收藏到收藏夹');
+  const names = (real.length ? real : cols).map((c) => c.name).join('、');
+  btn.title = done ? `已收藏：${names}` : '收藏到收藏夹';
+  btn.setAttribute('aria-label', done ? `已收藏在${names}` : '收藏到收藏夹');
 }
 
 function chipsFor(e) {
   const cols = LIB ? LIB.collectionsOf(e) : [];
-  return window.TravelCollectionsUI.chips(cols, 'popover');
+  const real = LIB ? LIB.realCollectionsOf(e) : [];
+  return window.TravelCollectionsUI.chips(real.length ? real : cols, 'popover');
 }
 
 function renderPicker() {
   if (!pickerEl || !pickerEntry) return;
-  const cols = LIB.collections();
+  const cols = LIB.collections().filter((c) => !LIB.isDefaultCollection(c));
   const list = pickerEl.querySelector('.cp-list');
   list.innerHTML = cols.length
     ? window.TravelCollectionsUI.listHtml(LIB, pickerEntry, { variant: 'popover' })
@@ -354,6 +357,26 @@ function confirmAddToCollection() {
   banner(`已把 ${ids.length} 个地点加入「${names.join('、')}」`, true);
 }
 
+async function exportMapHtml(btn) {
+  if (!window.TravelExport) {
+    banner('导出模块未加载，请刷新页面重试。', true);
+    throw new Error('导出模块未加载');
+  }
+  const label = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '导出中…';
+  }
+  try {
+    await window.TravelExport.download({ data: DATA, id: MAP_ID, title: DATA.title });
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+}
+
 function setupCollectTools() {
   const selectBtn = document.getElementById('selectBtn');
   if (selectBtn) selectBtn.addEventListener('click', () => setSelectMode(!selectMode));
@@ -366,27 +389,15 @@ function setupCollectTools() {
   const dlgOk = document.getElementById('collectionConfirm');
   if (dlgOk) dlgOk.addEventListener('click', confirmAddToCollection);
 
-  const exportBtn = document.getElementById('exportHtml');
-  if (exportBtn) {
+  const shareBtn = document.getElementById('shareDataBtn');
+  if (shareBtn) {
     if (STANDALONE) {
-      exportBtn.hidden = true;
-    } else {
-      exportBtn.addEventListener('click', async () => {
-        if (!window.TravelExport) {
-          banner('导出模块未加载，请刷新页面重试。', true);
-          return;
-        }
-        const label = exportBtn.textContent;
-        exportBtn.disabled = true;
-        exportBtn.textContent = '导出中…';
-        try {
-          await window.TravelExport.download({ data: DATA, id: MAP_ID, title: DATA.title });
-        } catch (err) {
-          banner('导出失败：' + err.message, true);
-        } finally {
-          exportBtn.disabled = false;
-          exportBtn.textContent = label;
-        }
+      shareBtn.hidden = true;
+    } else if (window.TravelShare) {
+      TravelShare.bind('#shareDataBtn', {
+        htmlExport: () => exportMapHtml(null),
+        htmlLabel: '导出当前地图 HTML',
+        htmlNote: '把这张攻略地图打包成单文件网页，发给朋友可以直接打开。',
       });
     }
   }
@@ -427,14 +438,17 @@ function renderLegend() {
   allEntries.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
   const cats = [...new Set(allEntries.map((e) => e.category))];
   const allOn = activeCats.size === 0;
-  legend.innerHTML = `<button class="legend-chip${allOn ? ' on' : ''}" type="button" data-cat="" aria-pressed="${allOn}">全部 <b>${allEntries.length}</b></button>`
+  legend.innerHTML = filterChip({ label: '全部', count: allEntries.length, active: allOn, attrs: { 'data-cat': '' } })
     + cats.map((cat) => {
       const slug = (DATA.cat_slug && DATA.cat_slug[cat]) || 'other';
       const icon = (DATA.category_icons && DATA.category_icons[cat]) || 'maki:marker';
-      const on = activeCats.has(cat);
-      const cls = activeCats.size ? (on ? ' on' : ' off') : '';
-      return `<button class="legend-chip${cls}" type="button" data-cat="${esc(cat)}" aria-pressed="${on}">`
-        + `${legendIcon(icon, slug)}${esc(cat)} <b>${counts[cat]}</b></button>`;
+      return filterChip({
+        label: cat,
+        count: counts[cat],
+        active: activeCats.has(cat),
+        icon: legendIcon(icon, slug),
+        attrs: { 'data-cat': cat },
+      });
     }).join('');
 }
 
@@ -477,6 +491,7 @@ function renderGroups() {
     sec.className = 'group';
     sec.dataset.category = gkey;
     sec.dataset.cat = g.category || '';
+    sec.dataset.total = String(g.entries.length);
     const h = document.createElement('h2');
     const gslug = (DATA.cat_slug && DATA.cat_slug[g.category]) || 'other';
     const gicon = (DATA.category_icons && DATA.category_icons[g.title]) || DATA.category_icons?.[g.category] || 'maki:marker';
@@ -525,7 +540,7 @@ function renderGroups() {
       const sub = e.subtype && e.subtype !== e.category ? e.subtype + ' · ' : '';
       const no = entryNumbers.get(e.id);
       btn.innerHTML =
-        pinHtml(e, { number: no }) +
+        pinHtml(e, no ? { number: no } : undefined) +
         `<span class="spot-text"><strong>${no ? `<span class="spot-no">${no}</span>` : ''}${esc(e.name)}</strong>` +
         `<small>${esc(sub + (e.address || e.adname || ''))}</small></span>`;
       btn.addEventListener('click', () => {
@@ -551,7 +566,7 @@ function renderGroups() {
         openCollectionPicker(e, mark);
       });
 
-      row.append(sel, btn, amap, mark);
+      row.append(sel, btn, mark, amap);
       list.appendChild(row);
     });
     sec.appendChild(list);
@@ -585,9 +600,10 @@ function popupHtml(e) {
     </div>
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
-    ${note}${link}
+    ${note}
     <div class="pop-cols"></div>
     <div class="note-host"></div>
+    ${link}
   </div>`;
 }
 
@@ -611,10 +627,14 @@ function initMap() {
   map = created.map;
   geo = created.geo;
 
+  const routeMode = !!(DATA && DATA.route && Array.isArray(DATA.route.order) && DATA.route.order.length);
   allEntries.forEach((e) => {
+    const no = entryNumbers.get(e.id);
     const icon = L.divIcon({
       className: 'pin-wrap',
-      html: pinHtml(e, { number: entryNumbers.get(e.id) }),
+      html: routeMode
+        ? pinHtml(e, no ? { routeNumber: no, routeColor: DATA.route.color } : undefined)
+        : pinHtml(e, { number: no }),
       iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18],
     });
     const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
@@ -660,38 +680,14 @@ function initMap() {
 
 function drawRouteLayer() {
   if (!map || !DATA || !DATA.route) return;
-  if (routeLayer) {
-    map.removeLayer(routeLayer);
-    routeLayer = null;
-  }
   const byId = new Map(allEntries.map((e) => [e.id, e]));
   const order = Array.isArray(DATA.route.order) && DATA.route.order.length
     ? DATA.route.order
     : allEntries.map((e) => e.id);
-  const entries = order.map((id) => byId.get(id))
-    .filter((e) => e && Number.isFinite(e.lat) && Number.isFinite(e.lng));
-  if (entries.length < 2) return;
-  const color = DATA.route.color || '#1f6f6b';
-  const group = L.layerGroup().addTo(map);
-  L.polyline(entries.map((e) => [e.lat, e.lng]), {
-    color, weight: 3, opacity: 0.9, lineCap: 'round', lineJoin: 'round',
-  }).addTo(group);
-  for (let i = 0; i < entries.length - 1; i += 1) {
-    const a = entries[i];
-    const b = entries[i + 1];
-    if (a.lat === b.lat && a.lng === b.lng) continue;
-    const pa = map.latLngToContainerPoint([a.lat, a.lng]);
-    const pb = map.latLngToContainerPoint([b.lat, b.lng]);
-    const mid = map.containerPointToLatLng([(pa.x + pb.x) / 2, (pa.y + pb.y) / 2]);
-    const angle = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI;
-    const icon = L.divIcon({
-      className: 'route-arrow-wrap',
-      html: `<svg class="route-arrow" viewBox="0 0 12 12" style="transform:rotate(${angle}deg)"><path d="M2 1.5 L10.5 6 L2 10.5 Z" fill="${color}"/></svg>`,
-      iconSize: [14, 14], iconAnchor: [7, 7],
-    });
-    L.marker(mid, { icon, interactive: false, keyboard: false }).addTo(group);
-  }
-  routeLayer = group;
+  const entries = order.map((id) => byId.get(id)).filter(Boolean);
+  routeLayer = window.TravelRouteDraw
+    ? window.TravelRouteDraw.redraw(map, routeLayer, entries, DATA.route.color)
+    : null;
 }
 
 function focusSpot(id) {
@@ -718,6 +714,7 @@ function refreshMarks(e) {
 }
 
 function detailHtml(e) {
+  const no = entryNumbers.get(e.id);
   const original = e.original_name && e.original_name !== e.name
     ? `<div class="muted">攻略里叫「${esc(e.original_name)}」</div>` : '';
   const note = e.note ? `<div class="note">${esc(e.note)}</div>` : '';
@@ -727,7 +724,7 @@ function detailHtml(e) {
   const cols = LIB ? LIB.collectionsOf(e) : [];
   return `<button class="detail-back" type="button">← 返回列表</button>
     <div class="detail-top">
-      ${pinHtml(e)}
+      ${pinHtml(e, no ? { number: no } : undefined)}
       <div><h3>${esc(e.name)}</h3>${original}</div>
     </div>
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
@@ -737,8 +734,8 @@ function detailHtml(e) {
       ? `<div class="pop-col-chips">${chipsFor(e)}</div>`
       : '<span class="muted">还未收藏</span>'}</div>
     <div class="detail-actions">
-      ${link}
       <button class="detail-collect${cols.length ? ' done' : ''}" type="button">${cols.length ? `★ 收藏夹 (${cols.length})` : '☆ 收藏到收藏夹'}</button>
+      ${link}
     </div>
     <div class="detail-hint">点高德详情页的星标可同步到高德账号；这里的收藏存进全局收藏夹，可在收藏地图查看。</div>
     <div class="note-host"></div>`;
@@ -798,21 +795,32 @@ function setupGeolocation() {
   }
 }
 
+function entrySearchText(e) {
+  return [e.name, e.original_name, e.address, e.adname, e.category, e.subtype, DATA?.city]
+    .join(' ').toLowerCase();
+}
+
 function applyFilters() {
   const q = ($('#search')?.value || '').trim().toLowerCase();
+  const filtering = !!q || activeCats.size > 0;
+  const byId = new Map(allEntries.map((e) => [e.id, e]));
   document.querySelectorAll('.group').forEach((group) => {
     const catOk = !activeCats.size || activeCats.has(group.dataset.cat || '');
     let visible = 0;
-    group.querySelectorAll('.spot').forEach((spot) => {
-      const hit = catOk && (!q || spot.textContent.toLowerCase().includes(q));
-      spot.style.display = hit ? '' : 'none';
+    group.querySelectorAll('.spot-row').forEach((row) => {
+      const entry = byId.get(row.dataset.eid);
+      const text = entry ? entrySearchText(entry) : row.textContent.toLowerCase();
+      const hit = catOk && (!q || text.includes(q));
+      row.style.display = hit ? '' : 'none';
       if (hit) visible += 1;
     });
     group.style.display = visible ? '' : 'none';
+    const count = group.querySelector('.g-right em');
+    if (count) count.textContent = String(filtering ? visible : Number(group.dataset.total || visible));
     const list = group.querySelector('.group-list');
     const toggle = group.querySelector('.group-toggle');
     if (list && toggle && visible) {
-      if (q || activeCats.size) {
+      if (filtering) {
         list.hidden = false;
         toggle.setAttribute('aria-expanded', 'true');
       } else {
@@ -824,9 +832,7 @@ function applyFilters() {
   });
   allEntries.forEach((e) => {
     const catOk = !activeCats.size || activeCats.has(e.category);
-    const text = [e.name, e.original_name, e.address, e.adname, e.category, e.subtype]
-      .join(' ').toLowerCase();
-    const hit = catOk && (!q || text.includes(q));
+    const hit = catOk && (!q || entrySearchText(e).includes(q));
     const marker = markers[e.id];
     if (!marker) return;
     marker.setOpacity(catOk ? (hit ? 1 : 0.18) : 0);
@@ -837,7 +843,11 @@ function applyFilters() {
 
 function setupSearch() {
   const input = $('#search');
-  if (input) input.addEventListener('input', applyFilters);
+  if (input) {
+    const initialQuery = params.get('q');
+    if (initialQuery) input.value = initialQuery;
+    input.addEventListener('input', applyFilters);
+  }
   const legend = $('#legend');
   if (!legend) return;
   legend.addEventListener('click', (ev) => {
@@ -881,9 +891,42 @@ async function loadSiteMeta() {
   }
 }
 
+let SHARED = null;
+
+function setupSharedBar() {
+  const host = document.querySelector('.side-top');
+  if (!host || !SHARED || !window.TravelShareLink) return;
+  const bar = document.createElement('div');
+  bar.className = 'shared-bar';
+  bar.innerHTML = `<span>朋友分享的路线 · ${SHARED.entries.length} 个地点</span>`
+    + '<button id="saveSharedBtn" class="primary-btn" type="button">保存到我的路线</button>';
+  host.insertAdjacentElement('afterend', bar);
+  const btn = bar.querySelector('#saveSharedBtn');
+  btn.addEventListener('click', () => {
+    try {
+      const saved = window.TravelShareLink.saveToLibrary(SHARED);
+      btn.disabled = true;
+      btn.textContent = '已保存';
+      bar.insertAdjacentHTML('beforeend', `<a class="side-action" href="routes.html?route=${encodeURIComponent(saved.id)}">去编辑</a>`);
+      banner('已保存到「我的路线」，可以接着编辑。', true);
+    } catch (err) {
+      banner('保存失败：' + err.message, true);
+    }
+  });
+}
+
 async function boot() {
   if (EMBEDDED_DATA) {
     DATA = EMBEDDED_DATA;
+  } else if (window.TravelShareLink && window.TravelShareLink.hasShared()) {
+    try {
+      SHARED = await window.TravelShareLink.readShared();
+      MAP_ID = 'shared';
+      DATA = window.TravelExport.fromRoute(SHARED, { id: MAP_ID, source: '朋友分享的路线' });
+    } catch (err) {
+      fail(`分享链接打开失败：${esc(err.message)}。`);
+      return;
+    }
   } else {
     if (!MAP_ID) {
       location.replace('maps.html');
@@ -907,15 +950,27 @@ async function boot() {
   DATA.cat_slug = DATA.cat_slug || {};
   DATA.groups.forEach((g) => (g.entries || []).forEach((e) => allEntries.push(e)));
 
-  if (DATA.route && Array.isArray(DATA.route.order) && DATA.route.order.length) {
+  const routeOrder = DATA.route && Array.isArray(DATA.route.order) ? DATA.route.order : [];
+  if (routeOrder.length) {
     const byId = new Map(allEntries.map((e) => [e.id, e]));
-    const ordered = DATA.route.order.map((id) => byId.get(id)).filter(Boolean);
+    const ordered = routeOrder.map((id) => byId.get(id)).filter(Boolean);
     const used = new Set(ordered.map((e) => e.id));
     const rest = allEntries.filter((e) => !used.has(e.id));
     allEntries.length = 0;
     allEntries.push(...ordered, ...rest);
+    ordered.forEach((e, index) => entryNumbers.set(e.id, index + 1));
+    rest.forEach((e, index) => entryNumbers.set(e.id, ordered.length + index + 1));
+  } else {
+    const ordered = spatialOrder(allEntries);
+    allEntries.length = 0;
+    allEntries.push(...ordered);
+    ordered.forEach((e, index) => entryNumbers.set(e.id, index + 1));
   }
-  allEntries.forEach((e, index) => entryNumbers.set(e.id, index + 1));
+  DATA.groups.forEach((group) => {
+    (group.entries || []).sort((a, b) => (
+      (entryNumbers.get(a.id) ?? Infinity) - (entryNumbers.get(b.id) ?? Infinity)
+    ));
+  });
 
   if (LIB) {
     let hydrated = false;
@@ -937,6 +992,7 @@ async function boot() {
   sheet?.applyLayout();
   setupGeolocation();
   loadSiteMeta();
+  if (SHARED) setupSharedBar();
   if (migratedCount > 0) {
     banner(`已把 ${migratedCount} 个旧收藏迁移到「默认收藏」`, true);
   }

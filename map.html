@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>攻略地图</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=22">
+<link rel="stylesheet" href="assets/style.css?v=62">
 </head>
 <body>
 <div class="app" id="app">
@@ -15,23 +15,27 @@
       <span class="sheet-mini" id="sheetMini"></span>
     </div>
     <header class="side-head">
-      <div class="side-top">
-        <a class="backlink" href="maps.html">← 地图库</a>
-        <div class="side-actions">
-          <button id="addPlaceBtn" class="side-action" type="button" title="手动添加一个攻略外的地点">＋ 地点</button>
-          <a class="side-action" href="collections.html">我的收藏</a>
-          <button id="exportHtml" class="side-action" type="button">导出 HTML</button>
-        </div>
-      </div>
+      <nav class="work-tabs side-tabs" aria-label="地图库分区">
+        <a class="work-tab active" href="maps.html">全部地图</a>
+        <a class="work-tab" href="maps.html?tab=collections">我的收藏</a>
+        <a class="work-tab" href="maps.html?tab=routes">我的路线</a>
+      </nav>
       <div class="eyebrow">攻略地图</div>
       <h1 id="title">攻略地图</h1>
       <div class="meta"><span id="city"></span><span id="source"></span></div>
       <div class="stats" id="stats"></div>
-      <div class="legend" id="legend" role="group" aria-label="按类别筛选"></div>
+      <div class="side-top">
+        <div class="side-actions">
+          <button id="addPlaceBtn" class="side-action" type="button" title="手动添加一个攻略外的地点">＋ 地点</button>
+          <a class="side-action" href="collections.html">我的收藏</a>
+          <button id="shareDataBtn" class="side-action" type="button">分享与数据</button>
+        </div>
+      </div>
       <div class="search-row">
-        <input id="search" class="search" type="search" placeholder="筛选地点…" autocomplete="off">
+        <input id="search" class="search" type="search" placeholder="搜索地点、地址、类型…" autocomplete="off">
         <button id="selectBtn" class="tool-btn" type="button" title="选择地点批量加入收藏夹">选择</button>
       </div>
+      <div class="legend" id="legend" role="group" aria-label="按类别筛选"></div>
     </header>
     <div id="groups"></div>
     <div id="selectBar" class="select-bar" hidden>
@@ -66,19 +70,24 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="assets/core.js?v=1"></script>
-<script src="assets/library.js?v=7"></script>
-<script src="assets/notes.js?v=1"></script>
+<script src="assets/core.js?v=3"></script>
+<script src="assets/library.js?v=19"></script>
+<script src="assets/notes.js?v=2"></script>
+<script src="assets/qrcode.js?v=1"></script>
+<script src="assets/qr-render.js?v=1"></script>
+<script src="assets/share-data.js?v=9"></script>
+<script src="assets/share-link.js?v=1"></script>
 <script src="assets/icons.js?v=1"></script>
-<script src="assets/categories.js?v=3"></script>
+<script src="assets/categories.js?v=5"></script>
 <script src="assets/manual-place.js?v=1"></script>
-<script src="assets/place-data.js?v=1"></script>
-<script src="assets/collections-ui.js?v=1"></script>
-<script src="assets/export-html.js?v=4"></script>
+<script src="assets/place-data.js?v=4"></script>
+<script src="assets/collections-ui.js?v=2"></script>
+<script src="assets/export-html.js?v=10"></script>
+<script src="assets/route-draw.js?v=1"></script>
 <script src="assets/sheet.js?v=1"></script>
 <script src="assets/map-gestures.js?v=1"></script>
 <script src="assets/geolocate.js?v=2"></script>
 <script src="assets/map-base.js?v=2"></script>
-<script src="assets/map.js?v=17"></script>
+<script src="assets/map.js?v=31"></script>
 </body>
 </html>

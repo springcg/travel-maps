@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="把一条攻略里的地点，整理成一张能导航、能收藏的地图。">
-<title>游玩攻略地图 · 把一条攻略收进一张地图</title>
+<meta name="description" content="把攻略里的地点整理成一张能收藏、能导航、能排路线的真实地图。">
+<title>游玩攻略地图 · 一张地图看完一条攻略</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/site.css?v=4">
+<link rel="stylesheet" href="assets/map-preview.css?v=2">
+<link rel="stylesheet" href="assets/site.css?v=12">
 </head>
 <body class="site-body">
 <header class="site-topbar site-shell">
@@ -17,123 +18,89 @@
   <nav class="site-links" aria-label="站点导航">
     <a href="index.html" class="active" aria-current="page">首页</a>
     <a href="maps.html">地图库</a>
-    <a href="tutorial.html">怎么做</a>
-    <a href="share.html">分享</a>
+    <a href="guide.html">指南</a>
   </nav>
 </header>
 
 <main class="site-main site-shell">
-  <section class="site-hero">
-    <div class="hero-copy">
-      <p class="site-kicker">从一条攻略开始</p>
-      <h1 class="hero-title">把一条攻略，<span class="nw">收进一张地图。</span></h1>
-      <p class="hero-lede">从视频或文字里挑出地点，按类型整理成一张能导航、能收藏的地图。不用写代码，先从一个免费的高德 Key 开始。</p>
+  <section class="home-hero">
+    <div class="home-copy">
+      <p class="site-kicker">真实攻略 · 真实地点</p>
+      <h1 class="hero-title">一张地图，<span class="nw">看完一条攻略。</span></h1>
+      <p class="hero-lede">视频里的店、笔记里的景点，按类型标在一张地图上。点开就能看地址、收藏，或者排成一条路线。</p>
       <div class="hero-actions">
-        <a class="btn-primary" href="tutorial.html">看看怎么做</a>
-        <a class="btn-quiet" href="maps.html">先逛地图库</a>
+        <a class="btn-primary" href="maps.html">逛地图库</a>
+        <a class="btn-quiet" href="guide.html">自己做一张</a>
       </div>
-      <p class="hero-note">地图里的地点来自真实攻略和高德 POI；收藏和备注只存在你自己的浏览器里。</p>
+      <p class="hero-note">收藏和备注只存在你自己的浏览器里。</p>
     </div>
-    <div class="hero-figure">
-      <figure class="map-sheet">
-        <img src="assets/landing-map.jpg" alt="广州 22 家老店攻略地图：左侧是按美食分组的地点列表，右侧是广州地图和地点标记" width="1280" height="800">
-        <figcaption>广州 · 一条视频里的 22 家老店，按美食整理在一张地图上。</figcaption>
-      </figure>
-    </div>
+
+    <a class="hero-card" id="heroMap" href="maps.html" aria-label="打开最近更新的攻略地图">
+      <div class="map-preview hero-map" id="heroMapCanvas" data-map-preview>
+        <span class="mp-city" id="heroCity">地图库</span>
+        <span class="mp-date" id="heroMeta"></span>
+        <div class="hero-map-layer" id="heroMapLayer"><span class="mp-empty">正在铺开地图…</span></div>
+      </div>
+      <div class="hero-map-foot">
+        <div class="hero-foot-text">
+          <span class="hero-foot-kicker">精选地图</span>
+          <strong id="heroTitle">从地图库挑一张开始</strong>
+        </div>
+        <span class="hero-map-go">打开 →</span>
+      </div>
+    </a>
   </section>
 
-  <section class="site-section" aria-labelledby="what-title">
-    <div class="section-head">
-      <h2 class="section-title" id="what-title">一张地图里有什么</h2>
-      <p class="section-lede">不是把地点堆进收藏夹，而是让你在出发前就知道它们在哪、怎么走、先吃哪家。</p>
+  <section class="home-section" id="latestSection" hidden>
+    <div class="home-section-head">
+      <div>
+        <p class="home-kicker">地图库</p>
+        <h2>最近更新</h2>
+      </div>
+      <a class="home-more" href="maps.html">全部地图 →</a>
     </div>
-    <div class="feature-grid">
-      <article class="feature">
-        <span class="feature-pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg></span>
-        <h3>按类型分组</h3>
-        <p>美食、景点、住宿、购物、玩乐、交通，颜色和图标一眼分清；点图例就能只看某一类。</p>
-      </article>
-      <article class="feature">
-        <span class="feature-pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5Zm11 0v5h5M8 13h8M8 17h5"/></svg></span>
-        <h3>点开就有用</h3>
-        <p>地址、攻略里的备注、高德详情页都在同一个弹窗里；手机上直接跳到高德 App。</p>
-      </article>
-      <article class="feature">
-        <span class="feature-pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9L12 3Z"/></svg></span>
-        <h3>收藏留在这台设备</h3>
-        <p>点 ☆ 把地点加入自己的收藏夹，不碰你的高德账号；收藏夹和备注只存在浏览器里。</p>
-      </article>
-    </div>
+    <div class="home-cards" id="latestMaps"></div>
   </section>
 
-  <section class="site-section" aria-labelledby="how-title">
-    <div class="section-head">
-      <h2 class="section-title" id="how-title">从攻略到地图</h2>
-      <p class="section-lede">真正要做的只有三步。转写可以交给手机 App，定位交给高德。</p>
-    </div>
-    <div class="steps">
-      <article class="step">
-        <div class="step-no">01</div>
-        <h3>拿到文字</h3>
-        <p>把抖音视频保存到本地，用剪映、通义听悟或 Handy 转成一段文字。只要正文，不需要时间轴。</p>
-        <small>手机也能做</small>
-      </article>
-      <article class="step">
-        <div class="step-no">02</div>
-        <h3>整理地点</h3>
-        <p>写一份很小的 JSON：城市、地点名、分类，再加一句备注。不知道分类就写“其他”。</p>
-        <small>不用写代码</small>
-      </article>
-      <article class="step">
-        <div class="step-no">03</div>
-        <h3>定位成图</h3>
-        <p>用高德查到每个地点的坐标，生成地图；想分享时，在页面里一键导出成单文件 HTML。</p>
-        <small>只需要一个免费 Key</small>
-      </article>
-    </div>
+  <section class="home-uses" aria-label="地图里能做什么">
+    <article class="home-use">
+      <span class="home-use-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9L12 3Z"/></svg></span>
+      <h3>收藏</h3>
+      <p>看到想去的，点 ☆ 收进自己的收藏夹。</p>
+    </article>
+    <article class="home-use">
+      <span class="home-use-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h4a4 4 0 0 1 0 8H9a3 3 0 0 0 0 6h7" stroke-linecap="round"/></svg></span>
+      <h3>排路线</h3>
+      <p>把收藏地点排成一天，地图上连成一条线。</p>
+    </article>
+    <article class="home-use">
+      <span class="home-use-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <h3>带走</h3>
+      <p>导出 HTML 分享，JSON 备份备注和图片。</p>
+    </article>
   </section>
 
-  <section class="site-section" aria-labelledby="need-title">
-    <div class="section-head">
-      <h2 class="section-title" id="need-title">你需要准备什么</h2>
-      <p class="section-lede">没有服务器、没有会员，也没有必须安装的软件。手机路线只要一个剪映。</p>
+  <section class="home-cta">
+    <div class="home-cta-copy">
+      <p class="home-kicker">自己做一张</p>
+      <h2>手上也有一条攻略？</h2>
+      <p>从视频转写到地点定位，再到导出分享，教程按设备分三条路。</p>
     </div>
-    <div class="prep">
-      <ul class="prep-list">
-        <li><span class="prep-mark">1</span><div><b>一条视频，或一段文字</b><span>没有视频也行：一段笔记、一份地点名单、一张截图里的文字，都可以作为起点。</span></div></li>
-        <li><span class="prep-mark">2</span><div><b>一个高德 Key（自己生成地图时）</b><span>高德开放平台实名认证后有免费额度。只整理 JSON、把结果交给会跑流水线的人，可以先不申请。</span></div></li>
-        <li><span class="prep-mark">3</span><div><b>一个浏览器</b><span>手机或电脑都可以。地图页在手机上会自动变成底部抽屉，定位和收藏都能用。</span></div></li>
-      </ul>
-      <aside class="key-note">
-        <strong>唯一的硬门槛是高德 Key。</strong> 它分「Web 服务」和「Web 端（JS API）」两种，选错会报 <code>INVALID_USER_KEY</code>。教程里有一节专门讲怎么申请、选哪种、免费额度怎么算。
-      </aside>
+    <div class="home-cta-actions">
+      <a class="btn-primary" href="guide.html">看看怎么做</a>
+      <a class="btn-quiet" href="guide.html#share">怎么分享</a>
     </div>
-  </section>
-
-  <section class="site-section" data-latest hidden aria-labelledby="latest-title">
-    <div class="section-head">
-      <h2 class="section-title" id="latest-title">最近的地图</h2>
-      <p class="section-lede">不想先做？从地图库里挑一张，看看别人整理的攻略长什么样。</p>
-    </div>
-    <div class="map-cards" id="latestMaps"></div>
-  </section>
-
-  <section class="site-cta-band">
-    <div>
-      <h2>先拿一条你收藏的攻略试试。</h2>
-      <p>教程按「只有手机 / 有电脑 / 会写代码」分成三条路，照着走就行。</p>
-    </div>
-    <a class="btn-primary" href="tutorial.html">打开教程</a>
   </section>
 </main>
 
 <footer class="site-footer">
   <div class="site-shell">
     <p>数据来自公开攻略和高德 POI；同音字、地址和营业时间可能有误，出发前请再核对。</p>
-    <p><a href="maps.html">地图库</a> · <a href="tutorial.html">怎么做</a> · <a href="share.html">分享</a> · <a href="https://github.com/springcg/travel-maps" target="_blank" rel="noopener">GitHub</a></p>
+    <p><a href="maps.html">地图库</a> · <a href="guide.html">指南</a> · <a href="https://github.com/springcg/travel-maps" target="_blank" rel="noopener">GitHub</a></p>
   </div>
 </footer>
 
-<script src="assets/site.js?v=2" defer></script>
+<script src="assets/map-preview.js?v=2"></script>
+<script src="assets/site.js?v=9" defer></script>
 </body>
 </html>
