@@ -10,8 +10,8 @@
     美食: 'food', 景点: 'sight', 住宿: 'stay', 购物: 'shop', 玩乐: 'play', 交通: 'transit', 其他: 'other',
   };
   const CAT_ICON = {
-    徒步: 'maki:campsite', 自然风光: 'maki:park', 人文: 'maki:museum', 摄影: 'maki:attraction',
-    美食: 'maki:restaurant', 景点: 'maki:attraction', 住宿: 'maki:lodging', 购物: 'maki:shop',
+    徒步: 'iconpark:mountain', 自然风光: 'iconpark:outdoor', 人文: 'iconpark:city-gate', 摄影: 'iconpark:camera',
+    美食: 'maki:restaurant', 景点: 'iconpark:outdoor', 住宿: 'maki:lodging', 购物: 'maki:shop',
     玩乐: 'maki:amusement-park', 交通: 'maki:rail', 其他: 'maki:marker',
   };
 
