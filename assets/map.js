@@ -528,11 +528,12 @@ function renderHeader() {
   if (noticeEl) {
     const notices = Array.isArray(DATA.notice) ? DATA.notice : (DATA.notice ? [DATA.notice] : []);
     if (notices.length) {
-      noticeEl.innerHTML = '<b>出行提示</b><ul>'
-        + notices.map((item) => `<li>${esc(item)}</li>`).join('') + '</ul>';
+      const summary = noticeEl.querySelector('summary');
+      const list = noticeEl.querySelector('ul');
+      if (summary) summary.textContent = `出行提示 · ${notices.length} 条`;
+      if (list) list.innerHTML = notices.map((item) => `<li>${esc(item)}</li>`).join('');
       noticeEl.hidden = false;
     } else {
-      noticeEl.innerHTML = '';
       noticeEl.hidden = true;
     }
   }
@@ -541,11 +542,12 @@ function renderHeader() {
   if (routeEl) {
     const routeNotes = Array.isArray(DATA.route_notes) ? DATA.route_notes : [];
     if (routeNotes.length) {
-      routeEl.innerHTML = '<b>参考主线（约 30–40 天，可截取）</b><ol>'
-        + routeNotes.map((item) => `<li>${esc(item)}</li>`).join('') + '</ol>';
+      const summary = routeEl.querySelector('summary');
+      const list = routeEl.querySelector('ol');
+      if (summary) summary.textContent = `参考主线 · ${routeNotes.length} 步`;
+      if (list) list.innerHTML = routeNotes.map((item) => `<li>${esc(item)}</li>`).join('');
       routeEl.hidden = false;
     } else {
-      routeEl.innerHTML = '';
       routeEl.hidden = true;
     }
   }

@@ -215,7 +215,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -240,7 +240,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:monument",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -265,7 +265,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -290,7 +290,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -364,7 +364,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:water",
           "tags": [
             "view"
           ],
@@ -413,7 +413,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:water",
           "tags": [
             "view"
           ],
@@ -437,7 +437,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:monument",
           "tags": [
             "view",
             "cult"
@@ -512,7 +512,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:museum",
+          "icon": "travel:mountain",
           "tags": [
             "cult",
             "view"
@@ -537,7 +537,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -692,7 +692,7 @@
           "typecode": "110201",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:water",
+          "icon": "maki:monument",
           "tags": [
             "cult",
             "view"
@@ -717,7 +717,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "maki:viewpoint",
           "tags": [
             "hike",
             "view",
@@ -743,7 +743,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -768,7 +768,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view",
@@ -818,7 +818,7 @@
           "typecode": "190205",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "maki:water",
           "tags": [
             "hike",
             "view"
@@ -843,7 +843,7 @@
           "typecode": "130106",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "maki:monument",
           "tags": [
             "hike",
             "view"
@@ -868,7 +868,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:skiing",
           "tags": [
             "hike",
             "view"
@@ -943,7 +943,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:museum",
+          "icon": "maki:hot-spring",
           "tags": [
             "cult",
             "view"
@@ -968,7 +968,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view",
@@ -994,7 +994,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "maki:viewpoint",
           "tags": [
             "hike",
             "view",
@@ -1076,7 +1076,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -1101,7 +1101,7 @@
           "typecode": "110201",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:monument",
+          "icon": "maki:park",
           "tags": [
             "view",
             "photo"
@@ -1126,7 +1126,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:water",
           "tags": [
             "view"
           ],
@@ -1150,7 +1150,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view",
@@ -1176,7 +1176,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:skiing",
           "tags": [
             "view",
             "photo"
@@ -1201,7 +1201,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:park",
+          "icon": "travel:mountain",
           "tags": [
             "view",
             "photo",
@@ -1252,7 +1252,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:skiing",
           "tags": [
             "view"
           ],
@@ -1301,7 +1301,7 @@
           "typecode": "110000",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view",
@@ -1327,7 +1327,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view",
@@ -1353,7 +1353,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "maki:park",
           "tags": [
             "hike",
             "view"
@@ -1378,7 +1378,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:skiing",
           "tags": [
             "hike",
             "view"
@@ -1477,7 +1477,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "cult",
@@ -1527,7 +1527,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -1624,7 +1624,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:park",
+          "icon": "travel:mountain",
           "tags": [
             "view",
             "hike"
@@ -1731,7 +1731,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "maki:viewpoint",
           "tags": [
             "view",
             "hike"
@@ -1782,7 +1782,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -1807,7 +1807,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -1832,7 +1832,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "maki:park",
           "tags": [
             "hike",
             "view"
@@ -1931,7 +1931,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:museum",
+          "icon": "maki:park",
           "tags": [
             "cult",
             "view"
@@ -2004,7 +2004,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -2086,7 +2086,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -2185,7 +2185,7 @@
           "typecode": "110200",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:water",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -2210,7 +2210,7 @@
           "typecode": "190220",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "cult"
@@ -2235,7 +2235,7 @@
           "typecode": "190203",
           "type_category": "其他",
           "cat_source": "llm",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -2285,7 +2285,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "travel:cave",
           "tags": [
             "view"
           ],
@@ -2309,7 +2309,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:campsite",
+          "icon": "travel:mountain",
           "tags": [
             "hike",
             "view"
@@ -2358,7 +2358,7 @@
           "typecode": "110202",
           "type_category": "景点",
           "cat_source": "agree",
-          "icon": "maki:park",
+          "icon": "travel:mountain",
           "tags": [
             "view",
             "hike"
