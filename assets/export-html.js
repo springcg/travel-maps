@@ -4,7 +4,6 @@
 
   const CAT_SLUG = (global.TravelCategories && global.TravelCategories.CAT_SLUG) || {};
   const CAT_ICON = (global.TravelCategories && global.TravelCategories.CAT_ICON) || {};
-  const TAG_LABELS = { hike: '徒步', view: '自然风光', cult: '人文', photo: '摄影' };
 
   function siteBase(meta) {
     const explicit = meta && meta.site_url;
@@ -65,7 +64,6 @@
       link: place.link || '',
       note: place.note || '',
       note_key: noteKey,
-      tags: Array.isArray(place.tags) ? place.tags : [],
       manual: !!place.manual,
       source_label: place.source_label || (place.manual ? '手动添加' : ''),
     };
@@ -143,7 +141,6 @@
       generated: generated || new Date().toISOString().slice(0, 10),
       cat_slug: CAT_SLUG,
       category_icons: categoryIcons,
-      tag_labels: TAG_LABELS,
       group_mode: groupMode || 'category',
       stats: {
         total,

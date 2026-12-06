@@ -486,22 +486,12 @@ function banner(text, autoHide) {
   if (autoHide) banner._timer = setTimeout(() => { el.hidden = true; }, 4000);
 }
 
-function entryCategoryKeys(e) {
-  const labels = (DATA && DATA.tag_labels) || {};
-  const keys = new Set();
-  if (e.category) keys.add(e.category);
-  (e.tags || []).forEach((tag) => keys.add(labels[tag] || tag));
-  return keys;
-}
-
 function renderLegend() {
   const legend = $('#legend');
   if (!legend) return;
   const counts = {};
-  allEntries.forEach((e) => {
-    entryCategoryKeys(e).forEach((cat) => { counts[cat] = (counts[cat] || 0) + 1; });
-  });
-  const cats = [...new Set(allEntries.flatMap((e) => [...entryCategoryKeys(e)]))];
+  allEntries.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
+  const cats = [...new Set(allEntries.map((e) => e.category))];
   const allOn = activeCats.size === 0;
   legend.innerHTML = filterChip({ label: '全部', count: allEntries.length, active: allOn, attrs: { 'data-cat': '' } })
     + cats.map((cat) => {
@@ -523,32 +513,6 @@ function renderHeader() {
   $('#city').textContent = DATA.city ? '城市：' + DATA.city : '';
   $('#source').textContent = DATA.source ? '来源：' + DATA.source : '';
   $('#source').title = DATA.source || '';
-
-  const noticeEl = $('#notice');
-  if (noticeEl) {
-    const notices = Array.isArray(DATA.notice) ? DATA.notice : (DATA.notice ? [DATA.notice] : []);
-    if (notices.length) {
-      noticeEl.innerHTML = '<b>出行提示</b><ul>'
-        + notices.map((item) => `<li>${esc(item)}</li>`).join('') + '</ul>';
-      noticeEl.hidden = false;
-    } else {
-      noticeEl.innerHTML = '';
-      noticeEl.hidden = true;
-    }
-  }
-
-  const routeEl = $('#routeNotes');
-  if (routeEl) {
-    const routeNotes = Array.isArray(DATA.route_notes) ? DATA.route_notes : [];
-    if (routeNotes.length) {
-      routeEl.innerHTML = '<b>参考主线（约 30–40 天，可截取）</b><ol>'
-        + routeNotes.map((item) => `<li>${esc(item)}</li>`).join('') + '</ol>';
-      routeEl.hidden = false;
-    } else {
-      routeEl.innerHTML = '';
-      routeEl.hidden = true;
-    }
-  }
 
   const s = DATA.stats;
   const groupWord = DATA.group_mode === 'category'
@@ -899,9 +863,7 @@ function setupGeolocation() {
 }
 
 function entrySearchText(e) {
-  const labels = (DATA && DATA.tag_labels) || {};
-  const tags = (e.tags || []).map((tag) => labels[tag] || tag);
-  return [e.name, e.original_name, e.address, e.adname, e.category, e.subtype, ...tags, DATA?.city]
+  return [e.name, e.original_name, e.address, e.adname, e.category, e.subtype, DATA?.city]
     .join(' ').toLowerCase();
 }
 
@@ -910,12 +872,11 @@ function applyFilters() {
   const filtering = !!q || activeCats.size > 0;
   const byId = new Map(allEntries.map((e) => [e.id, e]));
   document.querySelectorAll('.group').forEach((group) => {
+    const catOk = !activeCats.size || activeCats.has(group.dataset.cat || '');
     let visible = 0;
     group.querySelectorAll('.spot-row').forEach((row) => {
       const entry = byId.get(row.dataset.eid);
       const text = entry ? entrySearchText(entry) : row.textContent.toLowerCase();
-      const keys = entry ? entryCategoryKeys(entry) : new Set();
-      const catOk = !activeCats.size || [...keys].some((cat) => activeCats.has(cat));
       const hit = catOk && (!q || text.includes(q));
       row.style.display = hit ? '' : 'none';
       if (hit) visible += 1;
@@ -937,8 +898,7 @@ function applyFilters() {
     }
   });
   allEntries.forEach((e) => {
-    const keys = entryCategoryKeys(e);
-    const catOk = !activeCats.size || [...keys].some((cat) => activeCats.has(cat));
+    const catOk = !activeCats.size || activeCats.has(e.category);
     const hit = catOk && (!q || entrySearchText(e).includes(q));
     const marker = markers[e.id];
     if (!marker) return;
