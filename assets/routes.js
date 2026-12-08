@@ -36,6 +36,8 @@
 
   let map = null;
   let routeLayer = null;
+  let overviewMarkers = null;
+  let overviewLines = [];
   let suppressRowClickUntil = 0;
 
   const sidebarEl = document.getElementById('sidebar');
@@ -938,6 +940,58 @@
       : null;
   }
 
+  function clearOverviewLayers() {
+    if (!map) return;
+    if (overviewMarkers) {
+      map.removeLayer(overviewMarkers);
+      overviewMarkers = null;
+    }
+    overviewLines.forEach((layer) => map.removeLayer(layer));
+    overviewLines = [];
+  }
+
+  function drawOverviewLines(routes) {
+    if (!map) return;
+    overviewLines.forEach((layer) => map.removeLayer(layer));
+    overviewLines = routes.map((r) => {
+      const ordered = orderedEntries(r);
+      if (ordered.length < 2 || !window.TravelRouteDraw) return null;
+      return window.TravelRouteDraw.drawLine(map, ordered, r.color);
+    }).filter(Boolean);
+  }
+
+  /* 列表页地图：把所有路线按顺序画出来；没排顺序的只画点。 */
+  function renderOverview(routes) {
+    clearOverviewLayers();
+    if (!map) return [];
+    const points = [];
+    const byPlace = new Map();
+    routes.forEach((r) => {
+      const entries = r.entries || [];
+      entries.filter(hasCoord).forEach((entry) => {
+        const hit = byPlace.get(entry.placeId);
+        if (hit) {
+          if (!hit.routes.includes(r.name)) hit.routes.push(r.name);
+          return;
+        }
+        byPlace.set(entry.placeId, { entry, routes: [r.name] });
+      });
+    });
+    overviewMarkers = L.layerGroup().addTo(map);
+    byPlace.forEach(({ entry, routes: names }) => {
+      const icon = L.divIcon({
+        className: 'pin-wrap',
+        html: pinHtml(entry),
+        iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18],
+      });
+      const marker = L.marker([entry.lat, entry.lng], { icon, title: entry.name }).addTo(overviewMarkers);
+      marker.bindPopup(placePopup(entry, { status: `路线：${names.join('、')}` }), { maxWidth: 310 });
+      points.push([entry.lat, entry.lng]);
+    });
+    drawOverviewLines(routes);
+    return points;
+  }
+
   function renderCandidates(route) {
     const points = [];
     if (!map || !route) return points;
@@ -981,6 +1035,7 @@
       map.removeLayer(routeLayer);
       routeLayer = null;
     }
+    clearOverviewLayers();
     const points = [];
     let candidatePoints = [];
     if (route) {
@@ -1037,10 +1092,7 @@
         drawRouteLine(orderedEntries(route), route.color);
       }
     } else {
-      allCollectedIds().map(resolvePlace).filter(Boolean).filter(hasCoord).forEach((place) => {
-        addMarker(place);
-        points.push([place.lat, place.lng]);
-      });
+      points.push(...renderOverview(LIB.routes()));
     }
     if (!fit) return;
     const fitPoints = points.length ? points : candidatePoints;
@@ -1067,6 +1119,7 @@
       map.on('zoomend', () => {
         const route = currentRoute();
         if (route) drawRouteLine(state.edit ? orderedEntries(route) : stationEntries(route), route.color);
+        else drawOverviewLines(LIB.routes());
       });
     }
   }
