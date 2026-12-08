@@ -140,6 +140,18 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
+  function addDays(date, n) {
+    const parts = String(date || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some((v) => !Number.isFinite(v))) return '';
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  function routeStartDate(route) {
+    const value = route && route.start_date;
+    return /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : fmtDate(new Date());
+  }
+
   function routeSub(place) {
     return [place.category || '其他', place.address].filter(Boolean).map(esc).join(' · ');
   }
@@ -253,7 +265,7 @@
     const actionHtml = actions.map((action, index) => (
       `<button class="${index === 0 ? 'primary-btn' : 'tool-btn'}" type="button" data-pop-action="${index}">${esc(action.label)}</button>`
     )).join('');
-    return `<div class="all-pop">
+    return `<div class="all-pop" data-pid="${esc(place.placeId || '')}" data-wx-date="${esc(opts.weatherDate || '')}">
       <h3>${esc(place.name)}</h3>
       <div class="pop-meta">${routeSub(place) || '暂无地址'}${manual}</div>
       ${opts.status ? `<p class="pop-note">${esc(opts.status)}</p>` : ''}
@@ -496,6 +508,11 @@
       </header>
       <p class="route-hint">${hint}</p>
       ${sourceLine}
+      <div class="route-date-row">
+        <label for="routeStartDate">出发日期</label>
+        <input id="routeStartDate" type="date" value="${esc(routeStartDate(route))}">
+        <span>每站按顺位 +1 天显示天气</span>
+      </div>
       <div id="routeAddFilters" class="route-filters" role="group" aria-label="地图上显示哪些候选地点"></div>
       ${orderModeHtml(route)}
     </section>`;
@@ -520,6 +537,12 @@
     });
     wrap.querySelector('[data-act="share"]')?.addEventListener('click', () => shareRoute(route));
     wrap.querySelector('[data-act="batch"]')?.addEventListener('click', openPicker);
+
+    wrap.querySelector('#routeStartDate')?.addEventListener('change', (ev) => {
+      LIB.setRouteStartDate(route.id, ev.target.value);
+      renderAll({ fit: false });
+      window.TravelWeather?.refresh();
+    });
 
     wrap.querySelector('#routeAddFilters')?.addEventListener('click', (ev) => {
       const allBtn = ev.target.closest('[data-source]');
@@ -822,7 +845,7 @@
     });
     const marker = L.marker([place.lat, place.lng], { icon, title: place.name }).addTo(map);
     marker.bindTooltip(esc(place.name), { direction: 'top', offset: [0, -20], opacity: 0.9 });
-    if (opts.popup) bindPlacePopup(marker, place, { status: opts.status, action: opts.action, actions: opts.actions });
+    if (opts.popup) bindPlacePopup(marker, place, { status: opts.status, action: opts.action, actions: opts.actions, weatherDate: opts.weatherDate });
     state.markerById.set(place.placeId, marker);
     return marker;
   }
@@ -881,6 +904,7 @@
     let candidatePoints = [];
     if (route) {
       const order = orderIds(route);
+      const start = routeStartDate(route);
       const position = new Map(order.map((id, index) => [id, index + 1]));
       route.entries.forEach((entry) => {
         if (!hasCoord(entry)) return;
@@ -908,6 +932,7 @@
           routeNumber: pos || null,
           routeColor: route.color,
           popup: true,
+          weatherDate: pos ? addDays(start, pos - 1) : '',
           status: pos ? `已在第 ${pos} 站` : '已选进路线，还没串顺序',
           actions,
         });
@@ -1220,6 +1245,12 @@
   async function boot() {
     setupMap();
     sheet?.applyLayout();
+    if (window.TravelWeather) {
+      window.TravelWeather.register({
+        resolve: (id) => resolvePlace(id),
+        startDate: () => routeStartDate(currentRoute()),
+      });
+    }
     await loadLive();
     state.routeId = readRouteFromUrl();
     writeUrl();

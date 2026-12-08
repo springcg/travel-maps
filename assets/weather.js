@@ -10,12 +10,21 @@
   const SEEN = new Map();
   let workers = 0;
   let disabled = false;
+  let provider = null;
 
   const pad = (n) => String(n).padStart(2, '0');
   const todayKey = () => {
     const d = new Date();
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
+  const mmdd = (date) => String(date || '').slice(5).replace('-', '/');
+  const addDays = (date, n) => {
+    const parts = String(date || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some((v) => !Number.isFinite(v))) return '';
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n));
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  };
+  const dateLabel = (date) => (date === todayKey() ? '今天' : mmdd(date));
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
@@ -109,11 +118,11 @@
   }
 
   // 供 map.js 在生成弹窗 HTML 时同步取用，避免打开后再插入导致弹窗跳动。
-  function weatherBlock(city) {
+  function weatherBlock(city, date) {
     const key = String(city || '').trim();
     if (!key) return '';
     const doc = (STATIC && STATIC[key]) || RESOLVED.get(key);
-    return doc ? blockHTML(doc) : '';
+    return doc ? blockHTML(doc, date) : '';
   }
 
   function kindOf(text) {
@@ -133,15 +142,59 @@
     return m ? m[1] : String(value || '');
   }
 
-  function dayLabel(cast) {
-    if (cast.date === todayKey()) return '今天';
-    return weekOf(cast);
+  function castOf(doc, date) {
+    return ((doc && doc.casts) || []).find((c) => c.date === date) || null;
   }
 
-  function pickToday(doc) {
+  function chipOf(doc, date, exact) {
     const casts = (doc && doc.casts) || [];
     if (!casts.length) return null;
-    return casts.find((c) => c.date === todayKey()) || casts[0];
+    const cast = castOf(doc, date) || (exact ? null : casts[0]);
+    if (cast) {
+      return {
+        kind: kindOf(cast.day),
+        text: `${esc(dateLabel(cast.date))}·${esc(cast.day)} <b>${esc(cast.high)}°/${esc(cast.low)}°</b>`,
+      };
+    }
+    if (date > casts[casts.length - 1].date) {
+      return { kind: 'pending', text: `${esc(mmdd(date))} · 未到预报期` };
+    }
+    return null;
+  }
+
+  function renderChip(span, doc, date, exact) {
+    const chip = chipOf(doc, date, exact);
+    if (!chip) { span.remove(); return; }
+    span.className = 'spot-wx ' + chip.kind;
+    span.innerHTML = chip.text;
+    span.title = `${doc.city || ''} ${doc.report || ''} 更新`;
+  }
+
+  function blockHTML(doc, date) {
+    const casts = (doc && doc.casts) || [];
+    if (!casts.length) return '';
+    const first = casts[0].date;
+    const last = casts[casts.length - 1].date;
+    if (date && date < first) return '';
+    if (date && date > last) {
+      return `<div class="pop-wx">
+        <div class="pop-wx-h">${esc(doc.city || '')}<span>${esc(reportLabel(doc.report))} 更新</span></div>
+        <div class="wx-pending">${esc(mmdd(date))} · 未到预报期，出发前 4 天内可查看</div>
+      </div>`;
+    }
+    const rows = casts.map((c) => {
+      const visit = !!(date && c.date === date);
+      const label = c.date === todayKey() ? '今天' : visit ? mmdd(c.date) : (weekOf(c) || mmdd(c.date));
+      return `<div class="wx-day ${kindOf(c.day)}${visit ? ' wx-visit' : ''}">
+        <span class="wx-d">${esc(label)}</span>
+        <span class="wx-w">${esc(c.day)}</span>
+        <span class="wx-t">${esc(c.high)}°/${esc(c.low)}°</span>
+      </div>`;
+    }).join('');
+    return `<div class="pop-wx">
+      <div class="pop-wx-h">${esc(doc.city || '')}<span>${esc(reportLabel(doc.report))} 更新</span></div>
+      ${rows}
+    </div>`;
   }
 
   function entriesById() {
@@ -156,72 +209,107 @@
 
   function cityOf(entry) {
     if (!entry) return '';
-    return String(entry.adname || entry.cityname || '').trim();
+    return String(entry.adname || entry.cityname || entry.city || '').trim();
   }
 
-  function renderListSpan(span, doc) {
-    const cast = pickToday(doc);
-    if (!cast) { span.remove(); return; }
-    span.className = 'spot-wx ' + kindOf(cast.day);
-    span.innerHTML = `${esc(dayLabel(cast))}·${esc(cast.day)} <b>${esc(cast.high)}°/${esc(cast.low)}°</b>`;
-    span.title = `${doc.city || ''} ${doc.report || ''} 更新`;
+  function findEntry(el) {
+    const id = el.dataset.eid || el.dataset.pid;
+    if (!id) return null;
+    if (provider && provider.resolve) {
+      const entry = provider.resolve(String(id));
+      if (entry) return entry;
+    }
+    return entriesById().get(String(id)) || null;
   }
 
-  function blockHTML(doc) {
-    const casts = (doc && doc.casts) || [];
-    if (!casts.length) return '';
-    const rows = casts.map((c) => `<div class="wx-day ${kindOf(c.day)}">
-        <span class="wx-d">${esc(c.date === todayKey() ? '今天' : weekOf(c) || c.date)}</span>
-        <span class="wx-w">${esc(c.day)}</span>
-        <span class="wx-t">${esc(c.high)}°/${esc(c.low)}°</span>
-      </div>`).join('');
-    return `<div class="pop-wx">
-      <div class="pop-wx-h">${esc(doc.city || '')}<span>${esc(reportLabel(doc.report))} 更新</span></div>
-      ${rows}
-    </div>`;
+  function startDate() {
+    const value = provider && provider.startDate ? provider.startDate() : '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : todayKey();
+  }
+
+  function addLoading(parent, before) {
+    const span = document.createElement('span');
+    span.className = 'spot-wx loading';
+    span.textContent = '天气…';
+    if (before && before.parentNode === parent) before.after(span);
+    else parent.appendChild(span);
+    return span;
   }
 
   function annotate(el, entry) {
     if (!el || el.dataset.wx) return;
     const city = cityOf(entry);
-    if (!city || disabled) return;
+    if (!city) return;
     el.dataset.wx = '1';
 
     if (el.classList.contains('spot-row')) {
       const text = el.querySelector('.spot-text');
       if (!text) return;
-      const span = document.createElement('span');
-      span.className = 'spot-wx loading';
-      span.textContent = '天气…';
-      text.appendChild(span);
+      const span = addLoading(text, null);
       fetchCity(city).then((doc) => {
         if (!doc) { span.remove(); return; }
-        renderListSpan(span, doc);
+        renderChip(span, doc, todayKey(), false);
       });
       return;
     }
 
-    // 弹窗 / 详情面板：插在地址行后面
-    fetchCity(city).then((doc) => {
-      if (!doc) return;
-      const html = blockHTML(doc);
-      if (!html) return;
-      const anchor = el.querySelector('.addr') || el.querySelector('.tag');
-      if (!anchor) return;
-      anchor.insertAdjacentHTML('afterend', html);
-    });
+    // 收藏行：地址下面补一行「今天」天气
+    if (el.classList.contains('col-place')) {
+      const main = el.querySelector('.col-place-main');
+      if (!main) return;
+      const span = addLoading(main, main.querySelector('small'));
+      fetchCity(city).then((doc) => {
+        if (!doc) { span.remove(); return; }
+        renderChip(span, doc, todayKey(), false);
+      });
+      return;
+    }
+
+    // 路线行：按出发日期 + 顺位推算到访日
+    if (el.classList.contains('route-row')) {
+      const main = el.querySelector('.route-main');
+      if (!main) return;
+      const date = addDays(startDate(), Number(el.dataset.index));
+      if (!date) return;
+      const span = addLoading(main, null);
+      fetchCity(city).then((doc) => {
+        if (!doc) { span.remove(); return; }
+        renderChip(span, doc, date, true);
+      });
+      return;
+    }
+
+    // 弹窗：插在地址行后面
+    if (el.classList.contains('all-pop')) {
+      const date = el.dataset.wxDate || '';
+      fetchCity(city).then((doc) => {
+        if (!doc) return;
+        const html = blockHTML(doc, date);
+        if (!html) return;
+        const anchor = el.querySelector('.pop-addr') || el.querySelector('.pop-meta')
+          || el.querySelector('.addr') || el.querySelector('.tag');
+        if (!anchor) return;
+        anchor.insertAdjacentHTML('afterend', html);
+      });
+    }
   }
 
   function sweep() {
-    if (disabled) return;
-    const byId = entriesById();
-    document.querySelectorAll('.spot-row[data-eid]').forEach((row) => {
-      annotate(row, byId.get(String(row.dataset.eid)));
-    });
+    const selector = '.spot-row[data-eid], .spot-row[data-pid], .col-place[data-pid], '
+      + '.route-row[data-index], .all-pop[data-pid]';
+    document.querySelectorAll(selector).forEach((el) => annotate(el, findEntry(el)));
   }
 
   // map.js 生成弹窗/详情 HTML 时同步取天气，避免打开后再插入造成跳动。
-  window.TravelWeather = { block: weatherBlock };
+  window.TravelWeather = {
+    block: weatherBlock,
+    register(opts) { provider = opts || null; schedule(); },
+    refresh() {
+      document.querySelectorAll('.spot-wx, .pop-wx').forEach((node) => node.remove());
+      document.querySelectorAll('[data-wx]').forEach((node) => { delete node.dataset.wx; });
+      schedule();
+    },
+  };
 
   let timer = 0;
   function schedule() {

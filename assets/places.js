@@ -466,6 +466,9 @@
     }
     setupSourcePicker();
     renderCategories();
+    if (window.TravelWeather) {
+      window.TravelWeather.register({ resolve: (id) => state.byId.get(String(id)) || null });
+    }
     render({ fit: true });
     if (window.TravelShare) {
       TravelShare.bind('#shareDataBtn', {

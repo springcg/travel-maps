@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>攻略地图</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=77">
+<link rel="stylesheet" href="assets/style.css?v=80">
 </head>
-<body>
+<body class="map-page">
 <div class="app" id="app">
   <aside class="sidebar" id="sidebar">
     <div class="sheet-bar" id="sheetBar" role="button" tabindex="0" aria-label="展开或收起地点列表">
@@ -48,6 +48,8 @@
     <div class="map-topbar">
       <a class="map-back" href="maps.html">← 地图库</a>
       <span class="map-city" id="topCity"></span>
+      <button id="mapMenuBtn" class="map-menu-btn" type="button" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false">⋯</button>
+      <div id="mapMenu" class="map-menu" role="menu" hidden></div>
     </div>
     <div id="map"></div>
     <button id="locateBtn" class="locate-btn" type="button">定位我</button>
@@ -87,7 +89,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="assets/core.js?v=4"></script>
-<script src="assets/library.js?v=21"></script>
+<script src="assets/library.js?v=22"></script>
 <script src="assets/notes.js?v=2"></script>
 <script src="assets/qrcode.js?v=1"></script>
 <script src="assets/qr-render.js?v=3"></script>
@@ -107,7 +109,7 @@
 <script src="assets/map-gestures.js?v=2"></script>
 <script src="assets/geolocate.js?v=2"></script>
 <script src="assets/map-base.js?v=2"></script>
-<script src="assets/map.js?v=47"></script>
+<script src="assets/map.js?v=48"></script>
 <script src="assets/weather.js?v=3"></script>
 </body>
 </html>

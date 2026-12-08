@@ -134,7 +134,6 @@
         ${others.length ? `<div class="all-tags">${collectionTags(others)}</div>` : ''}
       </div>
       <div class="col-place-actions">
-        <button class="pl-btn" type="button" data-act="locate">定位</button>
         <button class="pl-btn" type="button" data-act="members">收藏夹</button>
         ${opts.readOnly ? '' : '<button class="pl-btn" type="button" data-act="remove" title="从本收藏夹移除">移除</button>'}
         ${amap ? `<a class="pl-btn" href="${esc(amap)}" target="_blank" rel="noopener">高德</a>` : ''}
@@ -228,7 +227,10 @@
       });
       $$('.col-place', section).forEach((row) => {
         const place = resolvePlace(row.dataset.pid);
-        row.querySelector('[data-act="locate"]')?.addEventListener('click', () => locate(place));
+        row.addEventListener('click', (ev) => {
+          if (ev.target.closest('button, a')) return;
+          locate(place);
+        });
         row.querySelector('[data-act="members"]')?.addEventListener('click', () => openDialog(place));
         row.querySelector('[data-act="remove"]')?.addEventListener('click', () => {
           LIB.setMembership(place, place.sources?.[0]?.id || place.source_map || '', place.city || '', col.id, false);
@@ -543,6 +545,9 @@
   async function boot() {
     setupMap();
     sheet?.applyLayout();
+    if (window.TravelWeather) {
+      window.TravelWeather.register({ resolve: (id) => resolvePlace(id) });
+    }
     await loadLive();
     state.active = readActiveFromUrl();
     normalizeActive();

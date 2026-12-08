@@ -13,7 +13,7 @@
     const meta = [place.category || '其他', place.subtype, (place.sources || [])[0]?.title]
       .filter(Boolean).map(esc).join(' · ');
     const manual = place.manual ? '<span class="manual-tag">手动添加</span>' : '';
-    return `<div class="all-pop">
+    return `<div class="all-pop" data-pid="${esc(place.placeId || '')}">
       <h3>${esc(place.name)}</h3>
       <div class="pop-meta">${meta}${manual}</div>
       ${place.address ? `<p class="pop-addr">${esc(place.address)}</p>` : ''}

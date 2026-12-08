@@ -99,6 +99,7 @@
       placeId: pid,
       name,
       city: String(entry.city || ''),
+      adname: String(entry.adname || ''),
       lng: num(entry.lng),
       lat: num(entry.lat),
       category: String(entry.category || '其他'),
@@ -143,6 +144,7 @@
         collectionId: String(r.collectionId || ''),
         created_at: String(r.created_at || ''),
         updated_at: String(r.updated_at || r.created_at || ''),
+        start_date: /^\d{4}-\d{2}-\d{2}$/.test(r.start_date || '') ? r.start_date : '',
         entries,
         order,
         imported: !!r.imported,
@@ -195,6 +197,7 @@
       lib.places[id] = {
         name: String(p.name || id),
         city: String(p.city || ''),
+        adname: String(p.adname || ''),
         lng: num(p.lng),
         lat: num(p.lat),
         category: String(p.category || ''),
@@ -365,6 +368,7 @@
     current.places[id] = {
       name: String(name),
       city: String(entry.city || city || prev.city || ''),
+      adname: String(entry.adname || prev.adname || ''),
       lng: num(entry.lng, prev.lng),
       lat: num(entry.lat, prev.lat),
       category: String(entry.category || prev.category || ''),
@@ -510,6 +514,7 @@
       placeId: pid,
       name,
       city: String(place.city || ''),
+      adname: String(place.adname || ''),
       lng: num(place.lng),
       lat: num(place.lat),
       category: String(place.category || '其他'),
@@ -585,6 +590,7 @@
       collectionId: String(o.collectionId || ''),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      start_date: '',
       entries: [],
       order: [],
     };
@@ -599,6 +605,15 @@
     const trimmed = String(name || '').trim();
     if (!trimmed) throw new Error('路线名称不能为空');
     r.name = trimmed;
+    touchRoute(r);
+    save();
+    return r;
+  }
+
+  function setRouteStartDate(id, value) {
+    const r = route(id);
+    if (!r) return null;
+    r.start_date = /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : '';
     touchRoute(r);
     save();
     return r;
@@ -1039,7 +1054,7 @@
         lib.places[id] = Object.assign({}, source, { imported: true });
         return;
       }
-      ['name', 'city', 'category', 'address', 'source_map', 'note', 'poi_id', 'source_label'].forEach((key) => {
+      ['name', 'city', 'adname', 'category', 'address', 'source_map', 'note', 'poi_id', 'source_label'].forEach((key) => {
         if (!target[key] && source[key]) target[key] = source[key];
       });
       if (target.lng == null && source.lng != null) target.lng = source.lng;
@@ -1190,6 +1205,7 @@
     route,
     createRoute,
     renameRoute,
+    setRouteStartDate,
     deleteRoute,
     addRoutePlaces,
     insertRoutePlaceAt,
