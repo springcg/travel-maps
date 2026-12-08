@@ -18,12 +18,6 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
   const mmdd = (date) => String(date || '').slice(5).replace('-', '/');
-  const addDays = (date, n) => {
-    const parts = String(date || '').split('-').map(Number);
-    if (parts.length !== 3 || parts.some((v) => !Number.isFinite(v))) return '';
-    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n));
-    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-  };
   const dateLabel = (date) => (date === todayKey() ? '今天' : mmdd(date));
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -265,12 +259,11 @@
       return;
     }
 
-    // 路线行：按出发日期 + 顺位推算到访日
+    // 路线行：所有站点显示所选出发日的天气
     if (el.classList.contains('route-row')) {
       const main = el.querySelector('.route-main');
       if (!main) return;
-      const date = addDays(startDate(), Number(el.dataset.index));
-      if (!date) return;
+      const date = startDate();
       const span = addLoading(main, null);
       fetchCity(city).then((doc) => {
         if (!doc) { span.remove(); return; }

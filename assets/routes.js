@@ -157,13 +157,6 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  function addDays(date, n) {
-    const parts = String(date || '').split('-').map(Number);
-    if (parts.length !== 3 || parts.some((v) => !Number.isFinite(v))) return '';
-    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + n));
-    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-  }
-
   function routeStartDate(route) {
     const value = route && route.start_date;
     return /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : fmtDate(new Date());
@@ -171,13 +164,6 @@
 
   function routeSub(place) {
     return [place.category || '其他', place.address].filter(Boolean).map(esc).join(' · ');
-  }
-
-  function weekdayLabel(date) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
-    if (!m) return '';
-    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    return `${m[2]}/${m[3]} 周${'日一二三四五六'[d.getDay()]}`;
   }
 
   function amapNavUrl(place) {
@@ -523,7 +509,7 @@
     return `<div class="route-row play-row${missing ? ' no-coord' : ''}" data-pid="${esc(entry.placeId)}" data-index="${index}" role="button" tabindex="0">
       <span class="route-no" style="background:${esc(route.color || '#1f6f6b')}">${index + 1}</span>
       <div class="route-main">
-        <span class="play-line"><b>第 ${index + 1} 站</b><span class="play-date">${esc(weekdayLabel(addDays(routeStartDate(route), index)))}</span></span>
+        <span class="play-line"><b>第 ${index + 1} 站</b></span>
         <strong>${esc(entry.name)}</strong>${entry.manual ? '<span class="manual-tag">手动添加</span>' : ''}
         <small>${routeSub(entry) || '暂无地址'}</small>
         ${missing ? '<small class="route-nocoord">未定位，不会显示在地图上</small>' : ''}
@@ -535,9 +521,8 @@
   function renderPlay(route, wrap) {
     const stations = stationEntries(route);
     const start = routeStartDate(route);
-    const startSet = /^\d{4}-\d{2}-\d{2}$/.test(route.start_date || '');
     const missing = stations.filter((entry) => !hasCoord(entry)).length;
-    const meta = `${stations.length} 站 · 出发 ${weekdayLabel(start)}${startSet ? '' : '（未设置，按今天）'}${missing ? ` · ${missing} 个未定位` : ''}`;
+    const meta = `${stations.length} 站${missing ? ` · ${missing} 个未定位` : ''}`;
     wrap.innerHTML = `<section class="route-panel route-play">
       <div class="route-topline">
         <a class="route-back" href="maps.html?tab=routes">← 所有路线</a>
@@ -546,11 +531,17 @@
       <header class="route-head">
         <div class="route-name"><i class="col-dot" style="background:${esc(route.color)}"></i><h2>${esc(route.name)}</h2>${route.imported ? '<span class="import-tag">来自导入</span>' : ''}</div>
       </header>
-      <p class="play-meta">${esc(meta)}</p>
+      <p class="play-meta"><span>${esc(meta)}</span><label class="play-date-label" for="playStartDate">出发日期</label><input id="playStartDate" class="play-date-input" type="date" value="${esc(start)}"></p>
       <div class="route-list play-list">${stations.length
         ? stations.map((entry, index) => playRow(entry, index, route)).join('')
         : '<p class="route-rest-empty">这条路线还没有站点。点右上角「编辑」添加地点。</p>'}</div>
     </section>`;
+
+    wrap.querySelector('#playStartDate')?.addEventListener('change', (ev) => {
+      LIB.setRouteStartDate(route.id, ev.target.value);
+      rerender({ fit: false });
+      window.TravelWeather?.refresh();
+    });
 
     wrap.querySelector('[data-act="edit"]')?.addEventListener('click', () => {
       state.edit = true;
@@ -603,7 +594,7 @@
       <div class="route-date-row">
         <label for="routeStartDate">出发日期</label>
         <input id="routeStartDate" type="date" value="${esc(routeStartDate(route))}">
-        <span>每站按顺位 +1 天显示天气</span>
+        <span>站点天气按这个日期显示</span>
       </div>
       <div id="routeAddFilters" class="route-filters" role="group" aria-label="地图上显示哪些候选地点"></div>
       ${orderModeHtml(route)}
@@ -1012,7 +1003,7 @@
             routeNumber: index + 1,
             routeColor: route.color,
             popup: true,
-            weatherDate: addDays(start, index),
+            weatherDate: start,
             status: `第 ${index + 1} 站`,
           });
           points.push([entry.lat, entry.lng]);
@@ -1047,7 +1038,7 @@
             routeNumber: pos || null,
             routeColor: route.color,
             popup: true,
-            weatherDate: pos ? addDays(start, pos - 1) : '',
+            weatherDate: start,
             status: pos ? `已在第 ${pos} 站` : '已选进路线，还没串顺序',
             actions,
           });
