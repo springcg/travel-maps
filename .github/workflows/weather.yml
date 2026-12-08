@@ -1,6 +1,10 @@
 name: 更新天气数据
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "data/maps/**"   # 新地图上线后立即刷新其城市天气
   schedule:
     - cron: "17 */3 * * *"   # 每 3 小时（UTC），GitHub 可能延迟几分钟到半小时
   workflow_dispatch:
