@@ -293,7 +293,7 @@ function setSelectMode(on) {
     const marker = markers[e.id];
     if (!marker) return;
     if (selectMode) marker.unbindPopup();
-    else marker.bindPopup(popupHtml(e), { maxWidth: 320, autoPan: false });
+    else marker.bindPopup(() => popupHtml(e), { maxWidth: 320, autoPan: false });
   });
   if (selectMode && isMobileLayout()) sheet?.set('half');
   refreshSelectionUI();
@@ -697,6 +697,11 @@ function renderGroups() {
   }
 }
 
+function weatherHTML(e) {
+  if (!e || !e.adname || !window.TravelWeather) return '';
+  return window.TravelWeather.block(e.adname) || '';
+}
+
 function popupHtml(e) {
   const original = e.original_name && e.original_name !== e.name
     ? `<div class="muted">攻略里叫「${esc(e.original_name)}」</div>` : '';
@@ -712,6 +717,7 @@ function popupHtml(e) {
     </div>
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
+    ${weatherHTML(e)}
     ${note}
     <div class="pop-cols"></div>
     <div class="note-host"></div>
@@ -750,7 +756,7 @@ function initMap() {
       iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18],
     });
     const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
-    marker.bindPopup(popupHtml(e), { maxWidth: 320, autoPan: false });
+    marker.bindPopup(() => popupHtml(e), { maxWidth: 320, autoPan: false });
     marker.on('popupopen', (ev) => {
       openPopupEntry = e;
       const el = ev.popup.getElement();
@@ -874,6 +880,7 @@ function detailHtml(e) {
     </div>
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
+    ${weatherHTML(e)}
     ${note}
     <div class="detail-cols"${cols.length ? '' : ' hidden'}>${cols.length ? `<div class="pop-col-chips">${chipsFor(e)}</div>` : ''}</div>
     ${link}

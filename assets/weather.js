@@ -65,6 +65,7 @@
   // 优先读仓库里的静态数据（GitHub Actions 每 3 小时生成一次），
   // 没有再退回本地工作台的 /api/weather 代理。
   let STATIC = null;
+  const RESOLVED = new Map();
   const staticReady = fetch('data/weather.json', { cache: 'no-cache' })
     .then((res) => {
       const type = res.headers.get('content-type') || '';
@@ -98,9 +99,21 @@
   function fetchCity(city) {
     if (!city) return Promise.resolve(null);
     return staticReady.then((staticMap) => {
-      if (staticMap && staticMap[city]) return staticMap[city];
-      return viaProxy(city);
+      const hit = (staticMap && staticMap[city]) || RESOLVED.get(city);
+      if (hit) return hit;
+      return viaProxy(city).then((doc) => {
+        if (doc) RESOLVED.set(city, doc);
+        return doc;
+      });
     });
+  }
+
+  // 供 map.js 在生成弹窗 HTML 时同步取用，避免打开后再插入导致弹窗跳动。
+  function weatherBlock(city) {
+    const key = String(city || '').trim();
+    if (!key) return '';
+    const doc = (STATIC && STATIC[key]) || RESOLVED.get(key);
+    return doc ? blockHTML(doc) : '';
   }
 
   function kindOf(text) {
@@ -205,14 +218,10 @@
     document.querySelectorAll('.spot-row[data-eid]').forEach((row) => {
       annotate(row, byId.get(String(row.dataset.eid)));
     });
-    document.querySelectorAll('.pop[data-eid]').forEach((pop) => {
-      annotate(pop, byId.get(String(pop.dataset.eid)));
-    });
-    document.querySelectorAll('.detail-top[data-eid]').forEach((top) => {
-      const panel = top.closest('.detail-panel') || top.parentElement;
-      annotate(panel, byId.get(String(top.dataset.eid)));
-    });
   }
+
+  // map.js 生成弹窗/详情 HTML 时同步取天气，避免打开后再插入造成跳动。
+  window.TravelWeather = { block: weatherBlock };
 
   let timer = 0;
   function schedule() {
