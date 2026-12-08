@@ -199,6 +199,8 @@
       pad: 28,
       radius: 5.4,
       eager: true,
+      iconPins: true,
+      iconSize: width < 420 ? 15 : 18,
       routeOrder: featured.doc.route && featured.doc.route.order,
       routeColor: featured.doc.route && featured.doc.route.color,
       catSlug: featured.doc.cat_slug,

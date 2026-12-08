@@ -81,14 +81,43 @@
       const path = routePoints.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
       lines.push(`<polyline points="${path}" fill="none" stroke="#fffdf8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>`
         + `<polyline points="${path}" fill="none" stroke="${color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`);
+      routePoints.slice(0, -1).forEach((point, index) => {
+        const next = routePoints[index + 1];
+        const dx = next.x - point.x;
+        const dy = next.y - point.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 22) return;
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        const spots = len > 140 ? [0.38, 0.72] : [0.55];
+        spots.forEach((t) => {
+          const x = point.x + dx * t;
+          const y = point.y + dy * t;
+          lines.push(`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)})">`
+            + `<path d="M-4.6 -3.8 L5 0 L-4.6 3.8 Z" fill="${color}" stroke="#fffdf8" stroke-width="1" stroke-linejoin="round"/>`
+            + '</g>');
+        });
+      });
     });
     const line = lines.join('');
 
+    const cats = global.TravelCategories;
+    const iconPins = !!options.iconPins && !!cats;
+    const iconSize = options.iconSize || 17;
     const radius = options.radius
       || (entries.length > 14 ? 3.4 : entries.length > 6 ? 4 : 4.8);
-    const dots = [...points.values()].map(({ x, y, entry }) => (
-      `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius}" fill="${categoryColor(entry, options.catSlug)}" stroke="#fffdf8" stroke-width="1.1"/>`
-    )).join('');
+    const dots = [...points.values()].map(({ x, y, entry }) => {
+      const color = categoryColor(entry, options.catSlug);
+      if (!iconPins) {
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius}" fill="${color}" stroke="#fffdf8" stroke-width="1.1"/>`;
+      }
+      const ic = cats.iconBody(entry.icon || cats.CAT_ICON[entry.category || '其他']);
+      const glyph = String(ic.b || '').replace(/currentColor/g, '#fff');
+      const size = iconSize;
+      return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">`
+        + `<circle r="${(size / 2).toFixed(1)}" fill="${color}" stroke="#fffdf8" stroke-width="1.6"/>`
+        + `<svg x="${(-size * 0.31).toFixed(1)}" y="${(-size * 0.31).toFixed(1)}" width="${(size * 0.62).toFixed(1)}" height="${(size * 0.62).toFixed(1)}" viewBox="${ic.v}">${glyph}</svg>`
+        + '</g>';
+    }).join('');
     return `<svg class="mp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${line}${dots}</svg>`;
   }
 
