@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { esc, $, $$, hasCoord, isMobileLayout, filterChip, spatialOrder } = window.TravelCore;
+  const { esc, $, $$, hasCoord, isMobileLayout, filterChip } = window.TravelCore;
   const { pinHtml } = window.TravelCategories;
   const { amapUrl } = window.TravelData;
 
@@ -155,8 +155,6 @@
         <h2>${esc(title)}</h2>${col.imported ? '<span class="import-tag">来自导入</span>' : ''}
         <span class="col-sec-count">${searching ? `${places.length} / ${all.length} 个地点` : `${all.length} 个地点`}</span>
         <div class="col-sec-actions">
-          <button class="pl-btn" type="button" data-act="map">只看地图</button>
-          ${all.some(hasCoord) ? '<button class="pl-btn" type="button" data-act="route" title="把这个收藏夹的地点一次性加入一条新路线">生成路线</button>' : ''}
           ${master ? '' : '<button class="pl-btn" type="button" data-act="rename">改名</button>'}
           ${master ? '' : '<button class="pl-btn danger" type="button" data-act="delete">删除</button>'}
         </div>
@@ -201,13 +199,6 @@
     $$('.col-section', wrap).forEach((section) => {
       const col = LIB.collection(section.dataset.cid);
       if (!col) return;
-      section.querySelector('[data-act="map"]')?.addEventListener('click', () => {
-        state.active = LIB.isDefaultCollection(col) ? null : new Set([col.id]);
-        writeUrl();
-        if (isMobileLayout()) sheet?.set('peek');
-        renderAll({ fit: true });
-      });
-      section.querySelector('[data-act="route"]')?.addEventListener('click', () => openGenDialog(col));
       section.querySelector('[data-act="rename"]')?.addEventListener('click', () => {
         const name = (prompt('重命名收藏夹', col.name) || '').trim();
         if (!name || name === col.name) return;
@@ -397,109 +388,6 @@
         renderAll({ fit: true });
       },
     });
-  }
-
-  function ensureGenDialog() {
-    let dlg = document.getElementById('genRouteDialog');
-    if (dlg) return dlg;
-    dlg = document.createElement('dialog');
-    dlg.id = 'genRouteDialog';
-    dlg.className = 'collect-dialog';
-    dlg.innerHTML = `
-      <h3>从收藏夹生成路线</h3>
-      <p class="dialog-hint" id="genRouteHint"></p>
-      <label class="export-name-label" for="genRouteName">路线名称</label>
-      <input id="genRouteName" class="export-name" type="text" maxlength="40" autocomplete="off" spellcheck="false">
-      <div class="import-choices" role="radiogroup" aria-label="地点进来时的初始顺序">
-        <label class="import-opt">
-          <input type="radio" name="genOrder" value="spatial" checked>
-          <span><strong>先排一个顺路初稿</strong><small>按位置由近到远排好，进去再调整</small></span>
-        </label>
-        <label class="import-opt">
-          <input type="radio" name="genOrder" value="pool">
-          <span><strong>全部放进待排</strong><small>地点都进路线，顺序由你点「下一站」来排</small></span>
-        </label>
-      </div>
-      <div class="dialog-actions">
-        <button class="tool-btn" type="button" data-role="cancel">取消</button>
-        <button class="primary-btn" type="button" data-role="confirm">生成并编辑</button>
-      </div>`;
-    document.body.appendChild(dlg);
-
-    dlg.querySelector('[data-role="cancel"]').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
-    dlg.querySelector('[data-role="confirm"]').addEventListener('click', () => confirmGenDialog(dlg));
-    dlg.querySelector('#genRouteName').addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        confirmGenDialog(dlg);
-      }
-    });
-    return dlg;
-  }
-
-  function locatedPlaces(col) {
-    return (col.poi_ids || []).map(resolvePlace)
-      .filter((place) => place && hasCoord(place));
-  }
-
-  function openGenDialog(col) {
-    const places = locatedPlaces(col);
-    if (!places.length) {
-      alert('这个收藏夹里没有已定位的地点，无法生成路线。');
-      return;
-    }
-    const skipped = (col.poi_ids || []).length - places.length;
-    const dlg = ensureGenDialog();
-    dlg._col = col;
-    dlg.querySelector('#genRouteHint').textContent = `${places.length} 个已定位地点会加入新路线`
-      + (skipped ? `，另有 ${skipped} 个没有坐标、不会加入` : '')
-      + '。生成后可以继续移出、排序和补加。';
-    const name = LIB.isDefaultCollection(col) ? '我的路线' : col.name;
-    const input = dlg.querySelector('#genRouteName');
-    input.value = name;
-    dlg.querySelector('input[name="genOrder"][value="spatial"]').checked = true;
-    dlg.showModal();
-    input.focus();
-    input.select();
-  }
-
-  function generateRoute(col, name, mode) {
-    const places = locatedPlaces(col);
-    if (!places.length) throw new Error('没有已定位的地点');
-    const skipped = (col.poi_ids || []).length - places.length;
-    const route = LIB.createRoute(name, { collectionId: col.id, color: col.color });
-    LIB.addRoutePlaces(route.id, places);
-    if (mode === 'spatial') {
-      LIB.setRouteOrder(route.id, spatialOrder(places).map((place) => place.placeId));
-    }
-    return { route, skipped };
-  }
-
-  function confirmGenDialog(dlg) {
-    const col = dlg._col;
-    if (!col) return;
-    const input = dlg.querySelector('#genRouteName');
-    const name = (input.value || '').trim();
-    if (!name) {
-      input.focus();
-      return;
-    }
-    const mode = dlg.querySelector('input[name="genOrder"]:checked').value;
-    let result;
-    try {
-      result = generateRoute(col, name, mode);
-    } catch (err) {
-      alert('生成路线失败：' + err.message);
-      return;
-    }
-    dlg.close();
-    try {
-      sessionStorage.setItem('travel-import-flash', result.skipped
-        ? `已生成路线「${name}」，${result.skipped} 个没有坐标的地点没加入`
-        : `已生成路线「${name}」`);
-    } catch (err) {}
-    location.href = `routes.html?route=${encodeURIComponent(result.route.id)}`;
   }
 
   async function exportCurrent(btn) {
