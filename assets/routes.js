@@ -950,13 +950,14 @@
     overviewLines = [];
   }
 
-  /* 总览图缩到很小时，站点图标跟着缩小，避免挤成一团；点击区域仍是原来的大小。 */
+  /* 总览图缩到很小时，站点图标跟着缩小；再小就简化成彩色圆点。 */
   function applyOverviewScale() {
     const el = document.getElementById('map');
     if (!el) return;
     const z = map ? map.getZoom() : 0;
     const scale = Math.min(1, Math.max(0.45, 0.5 + (z - 4) * 0.1));
     el.style.setProperty('--pin-scale', String(scale));
+    el.classList.toggle('pin-dots', z <= 5);
   }
 
   function drawOverviewLines(routes) {

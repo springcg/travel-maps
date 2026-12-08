@@ -148,6 +148,10 @@ h1{font-size:24px;line-height:1.3;margin:0 0 10px;font-weight:750;letter-spacing
 .pin-wrap{display:flex!important;align-items:center;justify-content:center}
 #map.overview-mode .pin-wrap .pin{transform:scale(var(--pin-scale,1));transform-origin:center;
   transition:transform .15s ease}
+/* 缩得很小时只留彩色圆点，图标细节看不清反而更乱 */
+#map.overview-mode.pin-dots .pin-wrap .pin{width:10px;height:10px;border-radius:50%;
+  transform:none;box-shadow:0 1px 5px rgba(23,32,38,.35)}
+#map.overview-mode.pin-dots .pin-wrap .pin-glyph{display:none}
 .pin-glyph{width:17px;height:17px;display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
 .pin-sight{background:var(--sight);border-radius:50%}
 .pin-hike{background:var(--hike);border-radius:50%}
