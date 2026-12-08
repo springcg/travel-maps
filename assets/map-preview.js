@@ -4,6 +4,7 @@
 
   const CAT_HEX = {
     sight: '#0072B2', food: '#C24E00', stay: '#007A5A', shop: '#A34E7E',
+    hike: '#B4560B', view: '#17794A', cult: '#4B3FB0', photo: '#A3205A',
     play: '#9A6400', transit: '#4B5563', other: '#6B7280',
   };
   const CAT_CN = {
@@ -65,16 +66,23 @@
       });
     });
 
-    let line = '';
-    const order = Array.isArray(options.routeOrder) ? options.routeOrder : [];
-    const routePoints = order.map((id) => points.get(String(id))).filter(Boolean);
-    if (routePoints.length > 1) {
-      const raw = options.routeColor;
+    const lines = [];
+    const routeSpecs = Array.isArray(options.routes) && options.routes.length
+      ? options.routes
+      : (Array.isArray(options.routeOrder)
+        ? [{ order: options.routeOrder, color: options.routeColor }]
+        : []);
+    routeSpecs.forEach((spec) => {
+      const order = Array.isArray(spec && spec.order) ? spec.order : [];
+      const routePoints = order.map((id) => points.get(String(id))).filter(Boolean);
+      if (routePoints.length < 2) return;
+      const raw = spec && spec.color;
       const color = /^#[0-9a-f]{6}$/i.test(raw || '') ? raw : '#1f6f6b';
       const path = routePoints.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
-      line = `<polyline points="${path}" fill="none" stroke="#fffdf8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>`
-        + `<polyline points="${path}" fill="none" stroke="${color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`;
-    }
+      lines.push(`<polyline points="${path}" fill="none" stroke="#fffdf8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>`
+        + `<polyline points="${path}" fill="none" stroke="${color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`);
+    });
+    const line = lines.join('');
 
     const radius = options.radius
       || (entries.length > 14 ? 3.4 : entries.length > 6 ? 4 : 4.8);

@@ -437,13 +437,17 @@ function setupCollectTools() {
       window.TravelManualPlace.open({
         lib: LIB,
         city: DATA.city || '',
-        defaultCollectionId: null,
+        mapAddTarget: !LOCAL_ID && !STANDALONE && !SHARED,
         pickLocation: () => window.TravelManualPlace.pickOnMap(map, '在地图上点一下选择位置'),
-        onSaved: (saved, col) => {
+        onSaved: (saved, col, opts) => {
+          if (opts && opts.addToMap) addPlaceToCurrentMap(saved.id);
           banner(`已加入「${col.name}」，可在我的收藏里继续编辑。`, true);
         },
-        onUndo: (item, col) => {
-          LIB.removeFromCollections(item.id, [col.id]);
+        onUndo: (item, col, opts) => {
+          if (opts && opts.addToMap && LIB.removeMapAddition(MAP_ID, item.id)) {
+            location.reload();
+            return;
+          }
           banner('已撤销添加。', true);
         },
       });
@@ -704,6 +708,9 @@ function popupHtml(e) {
     ? `<a class="link" href="${esc(placeAmapUrl(e))}" target="_blank" rel="noopener">在高德打开 →</a>`
       + `<div class="muted" style="font-size:11px;margin-top:4px">打开后点详情页的收藏星标</div>`
     : '';
+  const pid = String(e.placeId || e.poi_id || e.id || '');
+  const added = !!LIB && !LOCAL_ID && LIB.mapAdditions(MAP_ID).some((entry) => entry.placeId === pid);
+  const remove = added ? '<button class="pop-remove" type="button">从这张地图移除</button>' : '';
   return `<div class="pop" data-eid="${esc(e.id)}">
     <div class="pop-top">
       ${pinHtml(e)}
@@ -716,7 +723,123 @@ function popupHtml(e) {
     <div class="pop-cols"></div>
     <div class="note-host"></div>
     ${link}
+    ${remove}
   </div>`;
+}
+
+function addEntryMarker(e, routeMode) {
+  if (!map || markers[e.id]) return;
+  const pid = String(e.placeId || e.poi_id || e.id || '');
+  const no = entryNumbers.get(e.id);
+  const icon = L.divIcon({
+    className: 'pin-wrap',
+    html: routeMode
+      ? pinHtml(e, no ? { routeNumber: no, routeColor: DATA.route.color } : undefined)
+      : pinHtml(e, { number: no }),
+    iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18],
+  });
+  const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
+  marker.bindPopup(() => popupHtml(e), { maxWidth: 320, autoPan: false });
+  marker.on('popupopen', (ev) => {
+    openPopupEntry = e;
+    const el = ev.popup.getElement();
+    const host = el?.querySelector('.note-host');
+    if (host && window.PlaceNotes) window.PlaceNotes.mount(host, noteKey(e));
+    if (el) renderPopupCollections(e, el);
+    const removeBtn = el?.querySelector('.pop-remove');
+    if (removeBtn) {
+      removeBtn.addEventListener('click', () => {
+        if (!LIB.removeMapAddition(MAP_ID, pid)) return;
+        marker.closePopup();
+        location.reload();
+      });
+    }
+    schedulePopupPan(marker);
+  });
+  marker.on('popupclose', () => {
+    if (openPopupEntry && LIB.placeId(openPopupEntry) === LIB.placeId(e)) openPopupEntry = null;
+  });
+  marker.on('click', () => {
+    if (selectMode) {
+      toggleSelect(e);
+      return;
+    }
+    if (isMobileLayout()) {
+      marker.closePopup();
+      openDetail(e);
+      return;
+    }
+    const btn = document.querySelector(`.spot[data-id="${e.id}"]`);
+    if (btn) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  markers[e.id] = marker;
+}
+
+function additionEntry(extra) {
+  const pid = String(extra.placeId || extra.poi_id || '').trim();
+  if (!pid) return null;
+  return {
+    id: pid,
+    placeId: pid,
+    name: String(extra.name || '未命名地点'),
+    display_name: String(extra.name || ''),
+    category: String(extra.category || '其他'),
+    subtype: String(extra.subtype || ''),
+    address: String(extra.address || extra.adname || ''),
+    adname: String(extra.adname || ''),
+    city: String(extra.city || ''),
+    lng: Number(extra.lng),
+    lat: Number(extra.lat),
+    note: String(extra.note || ''),
+    poi_id: String(extra.poi_id || ''),
+    manual: extra.manual !== false,
+    source_label: String(extra.source_label || '手动添加'),
+  };
+}
+
+function pushEntryToGroup(entry) {
+  const cat = entry.category || '其他';
+  let group = DATA.groups.find((g) => (g.category || g.title) === cat);
+  if (!group) {
+    group = { title: cat, category: cat, key: `cat:${cat}`, entries: [] };
+    DATA.groups.push(group);
+  }
+  group.entries.push(entry);
+}
+
+/* 已发布地图只读，本地新增的地点按地图 id 存在收藏数据里，打开时并进这张地图。 */
+function mergeMapAdditions() {
+  if (!LIB || !MAP_ID || LOCAL_ID || SHARED || EMBEDDED_DATA || !LIB.mapAdditions) return;
+  LIB.mapAdditions(MAP_ID).forEach((extra) => {
+    const entry = additionEntry(extra);
+    if (!entry || !Number.isFinite(entry.lng) || !Number.isFinite(entry.lat)) return;
+    pushEntryToGroup(entry);
+  });
+}
+
+function addPlaceToCurrentMap(placeIdValue) {
+  const pid = String(placeIdValue || '');
+  const place = LIB && LIB.get().places[pid];
+  if (!place) return;
+  const probe = { name: place.name, lng: place.lng, lat: place.lat, poi_id: place.poi_id || '', placeId: pid };
+  const twin = allEntries.find((e) => window.TravelCore.samePlace(e, probe));
+  if (twin) {
+    banner('这张地图里已经有这个地点了。', true);
+    focusOn(twin);
+    return;
+  }
+  const list = LIB.addMapAddition(MAP_ID, pid);
+  const extra = list.find((entry) => entry.placeId === pid);
+  const entry = extra && additionEntry(extra);
+  if (!entry || !Number.isFinite(entry.lng) || !Number.isFinite(entry.lat)) return;
+  pushEntryToGroup(entry);
+  allEntries.push(entry);
+  entryNumbers.set(entry.id, allEntries.length);
+  renderGroups();
+  renderLegend();
+  applyFilters();
+  addEntryMarker(entry, !!(DATA.route && Array.isArray(DATA.route.order) && DATA.route.order.length));
+  if (map) map.flyTo([entry.lat, entry.lng], Math.max(map.getZoom(), 13), { duration: 0.6 });
 }
 
 function initMap() {
@@ -740,43 +863,7 @@ function initMap() {
   geo = created.geo;
 
   const routeMode = !!(DATA && DATA.route && Array.isArray(DATA.route.order) && DATA.route.order.length);
-  allEntries.forEach((e) => {
-    const no = entryNumbers.get(e.id);
-    const icon = L.divIcon({
-      className: 'pin-wrap',
-      html: routeMode
-        ? pinHtml(e, no ? { routeNumber: no, routeColor: DATA.route.color } : undefined)
-        : pinHtml(e, { number: no }),
-      iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18],
-    });
-    const marker = L.marker([e.lat, e.lng], { icon, title: e.name }).addTo(map);
-    marker.bindPopup(() => popupHtml(e), { maxWidth: 320, autoPan: false });
-    marker.on('popupopen', (ev) => {
-      openPopupEntry = e;
-      const el = ev.popup.getElement();
-      const host = el?.querySelector('.note-host');
-      if (host && window.PlaceNotes) window.PlaceNotes.mount(host, noteKey(e));
-      if (el) renderPopupCollections(e, el);
-      schedulePopupPan(marker);
-    });
-    marker.on('popupclose', () => {
-      if (openPopupEntry && LIB.placeId(openPopupEntry) === LIB.placeId(e)) openPopupEntry = null;
-    });
-    marker.on('click', () => {
-      if (selectMode) {
-        toggleSelect(e);
-        return;
-      }
-      if (isMobileLayout()) {
-        marker.closePopup();
-        openDetail(e);
-        return;
-      }
-      const btn = document.querySelector(`.spot[data-id="${e.id}"]`);
-      if (btn) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
-    markers[e.id] = marker;
-  });
+  allEntries.forEach((e) => addEntryMarker(e, routeMode));
 
   if (allEntries.length) {
     const bounds = L.latLngBounds(allEntries.map((e) => [e.lat, e.lng]));
@@ -860,7 +947,9 @@ function detailHtml(e) {
   const link = (e.poi_id || e.link)
     ? `<a class="detail-amap" href="${esc(placeAmapUrl(e))}" target="_blank" rel="noopener">在高德打开 →</a>`
     : '';
-  const remove = LOCAL_ID
+  const pid = String(e.placeId || e.poi_id || e.id || '');
+  const removable = !!LOCAL_ID || (!!LIB && LIB.mapAdditions(MAP_ID).some((entry) => entry.placeId === pid));
+  const remove = removable
     ? '<button class="detail-remove" type="button">从这张地图移除</button>'
     : '';
   const cols = LIB ? LIB.collectionsOf(e) : [];
@@ -911,7 +1000,8 @@ function openDetail(e) {
   if (removeBtn) {
     removeBtn.addEventListener('click', () => {
       try {
-        LIB.removeLocalMapPlace(LOCAL_ID, e.placeId);
+        if (LOCAL_ID) LIB.removeLocalMapPlace(LOCAL_ID, e.placeId);
+        else LIB.removeMapAddition(MAP_ID, e.placeId || e.poi_id || e.id);
         closeDetail();
         banner('已从这张地图移除。', true);
         location.reload();
@@ -1148,6 +1238,7 @@ async function boot() {
   DATA.pending = DATA.pending || [];
   DATA.stats = DATA.stats || { total: 0, located: 0, groups: 0, pending: 0 };
   DATA.cat_slug = DATA.cat_slug || {};
+  mergeMapAdditions();
   dedupeDocEntries();
 
   const routeOrder = DATA.route && Array.isArray(DATA.route.order) ? DATA.route.order : [];
@@ -1197,7 +1288,7 @@ async function boot() {
   loadSiteMeta();
   if (SHARED) setupSharedBar();
   if (migratedCount > 0) {
-    banner(`已把 ${migratedCount} 个旧收藏迁移到「默认收藏」`, true);
+    banner(`已把 ${migratedCount} 个旧收藏迁移到「手动添加」`, true);
   }
 }
 

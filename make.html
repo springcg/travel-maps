@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="游玩攻略地图的制作流程：整理攻略文字、提取地点、高德定位、生成地图数据，以及准备中的 Agent Skill 和后续 AI 路线规划。">
+<title>制作地图 · 游玩攻略地图</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css?v=18">
+</head>
+<body class="site-body">
+<header class="site-topbar site-shell">
+  <a class="site-brand" href="index.html">
+    <span class="site-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg></span>
+    <span>游玩攻略地图</span>
+  </a>
+  <nav class="site-links" aria-label="站点导航">
+    <a href="index.html">首页</a>
+    <a href="maps.html">地图库</a>
+    <a href="guide.html">指南</a>
+    <a href="make.html" class="active" aria-current="page">制作地图</a>
+  </nav>
+</header>
+
+<main class="site-main site-shell">
+  <section class="guide-hero">
+    <p class="guide-back"><a href="guide.html">← 使用指南</a></p>
+    <p class="site-kicker">制作地图</p>
+    <h1 class="hero-title">把一条攻略，做成一张能用的地图。</h1>
+    <p class="hero-lede">从攻略文字或视频文字稿里整理地点，用高德定位，生成地图数据。制作在本地完成；网站暂不提供在线解析生成。</p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="https://github.com/springcg/travel-maps" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a class="btn-quiet" href="#flow">看制作流程</a>
+    </div>
+    <p class="hero-note"><span class="status-pill">在线生成 · 未开放</span> 本地流程现在就能用；Skill 准备中。</p>
+  </section>
+
+  <div class="guide-layout">
+    <aside class="guide-toc">
+      <nav aria-label="制作地图目录">
+        <p>目录</p>
+        <div class="toc-group">
+          <span>制作地图</span>
+          <a href="#status">现在能做什么</a>
+          <a href="#flow">制作流程</a>
+          <a href="#files">产出文件</a>
+          <a href="#prep">开始前准备</a>
+          <a href="#skill">Skill</a>
+          <a href="#scripts">脚本与仓库</a>
+          <a href="#next">后续</a>
+        </div>
+      </nav>
+    </aside>
+
+    <div class="guide-content">
+      <section class="guide-section" id="status">
+        <h2>现在能做什么</h2>
+        <p class="guide-intro">把三件事分开看：网站里已经可以手动整理地图；从攻略自动生成还没有开放；给 Agent 用的 Skill 还在准备。</p>
+
+        <div class="status-grid">
+          <article class="status-card is-ready">
+            <span class="status-k">可用</span>
+            <h3>手动整理地图</h3>
+            <p>在地图库的「全部地图」里点「＋ 新建」，可以从收藏夹或路线当底稿，再加减地点。地图只存在你的浏览器里。</p>
+          </article>
+          <article class="status-card is-ready">
+            <span class="status-k">可用</span>
+            <h3>投稿到地图库</h3>
+            <p>把地图导出成地图包，通过 GitHub Issue 提交；维护者合并后，大家就能在地图库里看到。</p>
+          </article>
+          <article class="status-card is-soon">
+            <span class="status-k">准备中</span>
+            <h3>Agent Skill</h3>
+            <p>脱敏的 SKILL.md 草稿已经放进仓库；装进自己的 Agent 后，可以按流程完成提取、定位和生成。</p>
+          </article>
+          <article class="status-card is-open">
+            <span class="status-k">未开放</span>
+            <h3>从攻略自动生成</h3>
+            <p>粘贴攻略链接或视频，由网站在线解析并生成地图，还没有这个功能；现在要靠下面的本地流程。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="guide-section" id="flow">
+        <h2>制作流程</h2>
+        <p class="guide-intro">这是作者现在做一张攻略地图的真实过程。每一步都有中间文件，可以停下来人工核对；候选说不清时宁可列出来问，也不猜。</p>
+
+        <ol class="manual-steps">
+          <li>
+            <div>
+              <p><b>确认城市与来源。</b>先确定攻略属于哪个城市，没明说就从标题、章节或文字稿推断，并明确告诉用户「按 XX 市处理」；跨城攻略拆成两份。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>拿到文字稿。</b>用户给文字或 txt 就直接读；给视频或链接时，先用转写工具转成文字稿。没有转写工具时，直接提供文字稿也能走完。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>提取地点。</b>只取攻略明确提到的景点、餐厅、住宿等地点，补上分类、备注和别名；菜品、食材、特产这类泛称不算地点，同音字要对照上下文纠正。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>高德搜索。</b>用高德「Web 服务」Key 逐个查候选，保留名称、地址、类型和坐标；城市内搜不到时再扩大到全国。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>消歧。</b>按名称、类型、区域和地点之间的距离判断。有两个以上候选都说得通时，列给用户选，不要猜。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>生成清单。</b>把已定位的地点按距离聚类成区域，按类型输出带勾选框的 markdown；未定位或候选不明确的放进「待确认」。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>生成地图数据。</b>写入地图库用的 JSON，按区域或类型分组、编号，检查后放进地图库。需要分享时导出单文件 HTML；底图仍要联网。</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="tip"><b>视频只是可选入口。</b>没有本地转写工具，或者只想整理一段文字攻略，都不影响后面的定位和生成。</div>
+      </section>
+
+      <section class="guide-section" id="files">
+        <h2>产出文件</h2>
+        <p class="guide-intro">中间产物统一用「城市-日期-」前缀，方便回看和重跑。</p>
+
+        <div class="way-grid">
+          <article class="way-card">
+            <span class="way-tag">源数据</span>
+            <h3><code>&lt;城市&gt;-&lt;日期&gt;-input.json</code></h3>
+            <p>整理后的地点名单：城市、标题、来源，以及每个地点的分类、备注和别名。</p>
+          </article>
+          <article class="way-card">
+            <span class="way-tag">定位</span>
+            <h3><code>&lt;城市&gt;-&lt;日期&gt;-pois.json</code></h3>
+            <p>每个地点的搜索候选、最终选中的 POI 和坐标，方便核对和重跑。</p>
+          </article>
+          <article class="way-card">
+            <span class="way-tag">清单</span>
+            <h3><code>&lt;城市&gt;-&lt;日期&gt;-清单.md</code></h3>
+            <p>按区域聚类、按类型分组的 markdown 清单，带高德链接和攻略备注。</p>
+          </article>
+          <article class="way-card">
+            <span class="way-tag">地图</span>
+            <h3><code>data/maps/&lt;id&gt;.json</code></h3>
+            <p>地图库直接读取的地图数据；生成后更新索引，需要分享时再导出单文件 HTML。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="guide-section" id="prep">
+        <h2>开始前准备</h2>
+        <p class="guide-intro">本地流程需要自己的环境，网站不代为运行。</p>
+
+        <ol class="manual-steps">
+          <li>
+            <div>
+              <p><b>Python 3.9+。</b>参考脚本只依赖标准库，不需要安装第三方 Python 包。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>高德「Web 服务」Key。</b>优先放在环境变量 <code>AMAP_KEY</code>；也可以放在本地 <code>config.json</code> 的 <code>amap_key</code> 字段。不要提交到公开仓库。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>能联网。</b>高德搜索必须联网；查看和分享地图时，底图也要联网。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>可选：转写和清洗。</b>视频需要先转成文字稿；有现成文字稿就不需要转写。DeepSeek 可选，用模型从文字稿清洗地点名和备注。</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="tip"><b>Key 只放本地。</b>公开仓库里不要出现 <code>config.json</code> 或真实 Key；用环境变量最省事。</div>
+      </section>
+
+      <section class="guide-section" id="skill">
+        <h2>Skill <span class="need-pc is-soon">准备中</span></h2>
+        <p class="guide-intro">把制作流程写成一个可移植的 Agent Skill。脱敏草稿在仓库的 <code>skills/travel-map/SKILL.md</code>；目前还在整理，流程和脚本可能调整。</p>
+
+        <ol class="manual-steps">
+          <li>
+            <div>
+              <p><b>拿到 Skill。</b>下载<a href="skills/travel-map/SKILL.md" download>SKILL.md</a>，或在 GitHub 仓库的 <a href="https://github.com/springcg/travel-maps/tree/main/skills/travel-map" target="_blank" rel="noopener"><code>skills/travel-map/</code></a> 里查看。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>装进自己的 Agent。</b>Claude Code 放到 <code>~/.claude/skills/travel-map/SKILL.md</code>；其他 Agent 可以把 SKILL.md 作为项目说明或系统提示使用。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>准备输入。</b>设置好 <code>AMAP_KEY</code>，再给 Agent 一段攻略文字，或一条视频转出来的文字稿。</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p><b>开始制作。</b>告诉 Agent「用 travel-map 技能把这条攻略做成地图」；它会先确认城市，再逐个整理和定位地点。</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="tip">Skill 里已经预留「AI 辅助路线生成」，见下一节。现在还在准备中，装好后遇到问题可以回 GitHub 仓库反馈。</div>
+      </section>
+
+      <section class="guide-section" id="scripts">
+        <h2>脚本与仓库</h2>
+        <p class="guide-intro">高德搜索、清单生成、地图数据生成的参考脚本会整理到仓库的 <code>scripts/</code>，只依赖 Python 标准库。现在还在整理，页面不放会失效的命令。</p>
+
+        <div class="way-grid">
+          <article class="way-card">
+            <span class="way-tag">搜索</span>
+            <h3>高德搜索</h3>
+            <p>逐个地点查候选，保存名称、地址、类型和坐标。</p>
+          </article>
+          <article class="way-card">
+            <span class="way-tag">生成</span>
+            <h3>清单与地图数据</h3>
+            <p>按区域聚类生成清单，再生成地图库用的 JSON。</p>
+          </article>
+        </div>
+
+        <p>作者本地还有一键流水线，但它依赖本机工作台模块，暂不作为公开脚本。最省事的做法是把自己的脚本放进项目，按上面的 7 步跑。</p>
+        <p>只想把收藏和路线整理成一张地图，可以直接在网站里「＋ 新建」；投稿则走 GitHub Issue。</p>
+        <p><a href="https://github.com/springcg/travel-maps" target="_blank" rel="noopener">在 GitHub 查看仓库 →</a></p>
+      </section>
+
+      <section class="guide-section" id="next">
+        <h2>后续：AI 辅助路线 <span class="need-pc is-soon">规划中</span></h2>
+        <p class="guide-intro">Skill 的下一个能力，不是重新生成地图，而是在已有地点上给出一条建议顺序。</p>
+
+        <div class="next-card">
+          <b>输入与输出</b><br>
+          给已定位的地点和出行天数，再结合天气和你的个人偏好，输出一版建议顺序，写进地图数据的 <code>route.order</code>。它只排已有地点，不自动加入新地点；顺序只是草稿，仍然可以在路线编辑器里拖动调整。
+        </div>
+        <div class="tip">目前还没有配套脚本，先把输入输出约定固定下来。准备好后会更新 Skill 和这一页。</div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="site-shell">
+    <p>地图数据来自公开攻略和高德 POI；同音字、地址和营业时间可能有误，出发前请再核对。</p>
+    <p><a href="index.html">首页</a> · <a href="maps.html">地图库</a> · <a href="guide.html">指南</a> · <a href="make.html">制作地图</a> · <a href="https://github.com/springcg/travel-maps" target="_blank" rel="noopener">GitHub</a></p>
+  </div>
+</footer>
+
+<script src="assets/site.js?v=10" defer></script>
+</body>
+</html>

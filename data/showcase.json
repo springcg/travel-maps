@@ -1,0 +1,10 @@
+{
+  "map": "transcript-20261204-165420",
+  "title": "郑州一日路线",
+  "weather_city": "金水区",
+  "route": {
+    "title": "郑州一日路线",
+    "color": "#1f6f6b",
+    "order": ["s2", "s6", "s5", "s3", "s1", "s4"]
+  }
+}

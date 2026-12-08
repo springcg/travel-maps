@@ -4,11 +4,12 @@
 
   const { esc } = global.TravelCore;
   const DEFAULT_NAME = '默认收藏';
+  const MANUAL_NAME = '手动添加';
   let current = null;
 
   function ensureDefault(lib) {
-    if (!lib.collections().some((c) => lib.isDefaultCollection(c))) lib.defaultCollection();
-    return lib.collections();
+    if (lib && !lib.collections().length) lib.defaultCollection();
+    return lib ? lib.collections() : [];
   }
 
   function chips(cols, variant) {
@@ -29,14 +30,17 @@
     const member = new Set(lib.collectionsOf(place).map((c) => c.id));
     return lib.collections()
       .filter((c) => c.name !== DEFAULT_NAME)
-      .map((c) =>
-        `<label class="${popover ? 'cp-opt' : 'col-opt'}">`
-        + `<input type="checkbox" value="${esc(c.id)}" data-col="${esc(c.id)}"${member.has(c.id) ? ' checked' : ''}>`
-        + `<i class="${popover ? 'cp-dot' : ''}" style="background:${esc(c.color)}"></i>`
-        + `<span>${esc(c.name)}</span>`
-        + `<${popover ? 'em' : 'b'}>${(c.poi_ids || []).length}</${popover ? 'em' : 'b'}>`
-        + '</label>'
-      ).join('');
+      .filter((c) => c.name !== MANUAL_NAME || member.has(c.id))
+      .map((c) => {
+        const locked = c.name === MANUAL_NAME;
+        const checked = member.has(c.id) || locked;
+        return `<label class="${popover ? 'cp-opt' : 'col-opt'}">`
+          + `<input type="checkbox" value="${esc(c.id)}" data-col="${esc(c.id)}"${checked ? ' checked' : ''}${locked ? ' disabled' : ''}>`
+          + `<i class="${popover ? 'cp-dot' : ''}" style="background:${esc(c.color)}"></i>`
+          + `<span>${esc(c.name)}</span>`
+          + `<${popover ? 'em' : 'b'}>${(c.poi_ids || []).length}</${popover ? 'em' : 'b'}>`
+          + '</label>';
+      }).join('');
   }
 
   function bindList(host, opts) {

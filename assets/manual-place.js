@@ -105,6 +105,14 @@
         </div>
         <div class="mp-preview-meta" data-role="preview-meta"></div>
         <div class="mp-preview-coord" data-role="preview-coord"></div>
+        <div class="mp-targets" data-role="targets">
+          <div class="mp-targets-title">保存到</div>
+          <div class="mp-target-list">
+            <span class="mp-target mp-target-fixed">手动添加</span>
+            <label class="mp-target" data-role="map-target" hidden><input type="checkbox" id="mpAddToMap" checked><span>这张地图</span></label>
+          </div>
+          <p class="mp-targets-note">已添加的地点可在下方点「收藏夹」加入其他收藏夹。</p>
+        </div>
         <p class="mp-dup" data-role="dup" hidden></p>
         <div class="mp-preview-actions">
           <button class="tool-btn" type="button" data-role="pick">在地图上选点</button>
@@ -112,10 +120,7 @@
         </div>
       </div>
       <div class="mp-details" data-role="details" hidden>
-        <div class="mp-row">
-          <label class="mp-field">城市<input id="mpCity" maxlength="20" autocomplete="off" placeholder="可留空"></label>
-          <label class="mp-field" data-role="collection-field">加入收藏夹<select id="mpCollection"></select></label>
-        </div>
+        <label class="mp-field">城市<input id="mpCity" maxlength="20" autocomplete="off" placeholder="可留空"></label>
         <label class="mp-field">地址<input id="mpAddress" maxlength="80" autocomplete="off" placeholder="可留空"></label>
         <label class="mp-field">备注<textarea id="mpNote" rows="2" maxlength="300" placeholder="招牌、营业时间、注意事项…"></textarea></label>
       </div>
@@ -147,7 +152,9 @@
     const note = q('#mpNote');
     const link = q('#mpLink');
     const status = q('[data-role="link-status"]');
-    const colSelect = q('#mpCollection');
+    const targets = q('[data-role="targets"]');
+    const mapTargetField = q('[data-role="map-target"]');
+    const mapTarget = q('#mpAddToMap');
     const preview = q('[data-role="preview"]');
     const previewIcon = q('[data-role="preview-icon"]');
     const previewMeta = q('[data-role="preview-meta"]');
@@ -165,14 +172,13 @@
     const routeMode = o.mode === 'route';
 
     dlg.classList.toggle('mp-route-mode', routeMode);
+    targets.hidden = routeMode;
     hint.textContent = routeMode
-      ? '粘贴高德分享链接，自动识别名称、地址和位置；加入当前路线，并存入收藏夹。'
-      : '粘贴高德分享链接，自动识别名称、地址和位置；只加入你的收藏夹，不修改攻略地图。';
+      ? '粘贴高德分享链接，自动识别名称、地址和位置；加入当前路线，并存入手动添加。'
+      : '粘贴高德分享链接，自动识别名称、地址和位置；保存到「手动添加」。';
 
-    const cols = lib.collections();
-    colSelect.innerHTML = cols.map((col) => `<option value="${esc(col.id)}">${esc(col.name)}</option>`).join('');
-    colSelect.value = o.defaultCollectionId && cols.some((col) => col.id === o.defaultCollectionId)
-      ? o.defaultCollectionId : (cols[0] ? cols[0].id : '');
+    mapTargetField.hidden = !o.mapAddTarget;
+    mapTarget.checked = !!o.mapAddTarget;
 
     name.value = '';
     category.value = '其他';
@@ -202,10 +208,14 @@
 
     function renderAdded() {
       addedWrap.hidden = added.length === 0;
-      addedList.innerHTML = added.map((item, index) => (
-        `<div class="mp-added-row"><span>${esc(item.name)}</span>`
-        + `<button class="mp-undo" type="button" data-undo="${index}">撤销</button></div>`
-      )).join('');
+      const canStar = !!window.TravelCollectionsUI;
+      addedList.innerHTML = added.map((item, index) => {
+        const cols = lib.collectionsOf(item.id).map((col) => col.name).join(' · ');
+        return `<div class="mp-added-row">
+          <div class="mp-added-main"><strong>${esc(item.name)}</strong>${cols ? `<small>${esc(cols)}</small>` : ''}</div>`
+          + (canStar ? `<button class="mp-col-btn" type="button" data-star="${index}">收藏夹</button>` : '')
+          + `<button class="mp-undo" type="button" data-undo="${index}">撤销</button></div>`;
+      }).join('');
       cancel.hidden = added.length > 0;
       done.hidden = added.length === 0;
     }
@@ -230,24 +240,17 @@
 
     function updateDuplicate() {
       const dup = findDuplicate();
-      if (!dup) {
+      const dupCols = dup ? (dup.collections || []) : [];
+      if (!dupCols.length) {
         dupEl.hidden = true;
         dupEl.textContent = '';
+        dupEl.classList.remove('warn');
         return;
       }
-      const dupCols = dup.collections || [];
       const label = dupCols.map((col) => `「${col.name}」`).join('');
-      const inCurrent = dupCols.some((col) => col.id === colSelect.value);
       dupEl.hidden = false;
-      if (inCurrent) {
-        dupEl.textContent = `这个地点已经在${label || '当前收藏夹'}里了，仍可再添加一次`;
-        dupEl.classList.add('warn');
-      } else {
-        dupEl.textContent = label
-          ? `这个地点已在收藏夹${label}里，仍可再添加一次`
-          : '当前数据里已有这个地点，仍可再添加一次';
-        dupEl.classList.remove('warn');
-      }
+      dupEl.textContent = `这个地点已在收藏夹${label}里，仍可再添加一次`;
+      dupEl.classList.remove('warn');
     }
 
     function updatePreview() {
@@ -339,7 +342,6 @@
     category.onchange = () => { categoryTouched = true; updatePreview(); };
     city.oninput = updatePreview;
     address.oninput = updatePreview;
-    colSelect.onchange = updateDuplicate;
 
     detailsToggle.onclick = () => {
       detailsOpen = !detailsOpen;
@@ -444,12 +446,13 @@
       fields.lat = coords.lat;
       fields.lng = coords.lng;
       try {
-        const saved = lib.addManualPlace(fields, colSelect.value);
-        added.push({ id: saved.id, name: fields.name.trim(), collection: saved.collection });
+        const saved = lib.addManualPlace(fields, '');
+        const addToMap = !!o.mapAddTarget && mapTarget.checked;
+        added.push({ id: saved.id, name: fields.name.trim(), collection: saved.collection, addToMap });
         renderAdded();
         toast(`已添加「${fields.name.trim()}」，可继续粘贴下一个`);
         resetForNext();
-        if (o.onSaved) o.onSaved(saved, saved.collection);
+        if (o.onSaved) o.onSaved(saved, saved.collection, { addToMap });
         link.focus();
       } catch (err) {
         alert(err.message);
@@ -457,13 +460,25 @@
     };
 
     addedList.onclick = (ev) => {
+      const star = ev.target.closest('[data-star]');
+      if (star) {
+        const entry = added[Number(star.dataset.star)];
+        const place = entry && lib.get().places[entry.id];
+        if (place && window.TravelCollectionsUI) {
+          window.TravelCollectionsUI.openDialog(Object.assign({ placeId: entry.id }, place), {
+            lib,
+            onChange: () => renderAdded(),
+          });
+        }
+        return;
+      }
       const btn = ev.target.closest('[data-undo]');
       if (!btn) return;
       const index = Number(btn.dataset.undo);
       const item = added[index];
       if (!item) return;
-      if (o.onUndo) o.onUndo(item, item.collection);
-      else lib.removeFromCollections(item.id, [item.collection.id]);
+      lib.removeFromCollections(item.id, [item.collection.id]);
+      if (o.onUndo) o.onUndo(item, item.collection, { addToMap: !!item.addToMap });
       added.splice(index, 1);
       renderAdded();
       updatePreview();

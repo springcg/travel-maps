@@ -5,6 +5,7 @@
   const KEY = 'travel-library:v1';
   const VERSION = 1;
   const DEFAULT_NAME = '默认收藏';
+  const MANUAL_NAME = '手动添加';
   const LEGACY_PREFIXES = ['travel-viewer-collected:', 'travel-ui-collected:'];
   const COLORS = ['#1f6f6b', '#c96f4a', '#2a6f97', '#8a5a9e', '#b08a2e', '#4b7f52', '#9e5a5a', '#4f6d8a'];
 
@@ -19,7 +20,7 @@
   }
 
   function emptyLibrary() {
-    return { version: VERSION, places: {}, collections: [], routes: [], maps: [] };
+    return { version: VERSION, places: {}, collections: [], routes: [], maps: [], map_extras: {} };
   }
 
   const CORE = global.TravelCore || {};
@@ -75,6 +76,18 @@
     lib.maps.forEach((map) => {
       map.entries = fixEntries(map.entries);
     });
+    if (lib.map_extras) {
+      Object.keys(lib.map_extras).forEach((key) => {
+        const seen = new Set();
+        lib.map_extras[key] = lib.map_extras[key]
+          .map((entry) => Object.assign({}, entry, { placeId: mapId(entry.placeId) }))
+          .filter((entry) => {
+            if (seen.has(entry.placeId)) return false;
+            seen.add(entry.placeId);
+            return true;
+          });
+      });
+    }
   }
 
   function normalizeLegacyRoute(route, ids) {
@@ -226,6 +239,11 @@
     });
     lib.routes = normalizeRoutes(data.routes);
     lib.maps = normalizeLocalMaps(data.maps);
+    const extras = data.map_extras && typeof data.map_extras === 'object' ? data.map_extras : {};
+    Object.keys(extras).forEach((key) => {
+      const list = (Array.isArray(extras[key]) ? extras[key] : []).map(normalizeRouteEntry).filter(Boolean);
+      if (list.length) lib.map_extras[key] = list;
+    });
     dedupeStoredPlaces(lib);
     if (data.version !== VERSION) return emptyLibrary();
     return lib;
@@ -242,12 +260,11 @@
   })();
 
   migrateCollectionRoutes();
-  syncDefaultCollection();
+  migrateDefaultCollections();
   save();
 
   function save() {
     try {
-      syncDefaultCollection();
       localStorage.setItem(KEY, JSON.stringify(current));
     } catch (e) {
       console.warn('收藏数据保存失败', e);
@@ -259,44 +276,59 @@
     if (ev.key !== KEY || !ev.newValue) return;
     try {
       current = normalize(JSON.parse(ev.newValue));
+      migrateDefaultCollections();
     } catch (e) {
       console.warn('收藏数据同步失败', e);
     }
   });
 
-  function syncDefaultCollection() {
-    const masters = current.collections.filter((c) => c.name === DEFAULT_NAME);
-    let master = masters[0];
-    if (master) {
-      masters.slice(1).forEach((extra) => {
-        (extra.poi_ids || []).forEach((id) => {
-          if (!master.poi_ids.includes(id)) master.poi_ids.push(id);
-        });
-        current.collections = current.collections.filter((c) => c !== extra);
-      });
-    } else {
-      master = defaultCollection();
+  function ensureManualCollection() {
+    let col = current.collections.find((c) => c.name === MANUAL_NAME);
+    if (!col) {
+      col = {
+        id: 'manual', name: MANUAL_NAME, color: nextColor(),
+        created_at: new Date().toISOString(), poi_ids: [],
+      };
+      if (current.collections.some((c) => c.id === 'manual')) col.id = uid();
+      current.collections.unshift(col);
     }
-    const union = new Set(master.poi_ids || []);
-    current.collections.forEach((col) => {
-      if (col === master) return;
-      (col.poi_ids || []).forEach((id) => union.add(id));
+    return col;
+  }
+
+  /* 「默认收藏」已取消：只存在于它里面的地点并入「手动添加」，其余收藏夹不受影响。 */
+  function migrateDefaultCollections() {
+    const manual = ensureManualCollection();
+    const masters = current.collections.filter((c) => c.name === DEFAULT_NAME);
+    if (!masters.length) return;
+    const masterIds = new Set();
+    masters.forEach((m) => (m.poi_ids || []).forEach((id) => masterIds.add(id)));
+    const elsewhere = new Set();
+    current.collections.forEach((c) => {
+      if (masters.includes(c)) return;
+      (c.poi_ids || []).forEach((id) => elsewhere.add(id));
     });
-    master.poi_ids = [...union];
+    masterIds.forEach((id) => {
+      if (!elsewhere.has(id) && !manual.poi_ids.includes(id)) manual.poi_ids.push(id);
+    });
+    current.collections = current.collections.filter((c) => !masters.includes(c));
   }
 
   function get() { return current; }
 
   function collections() {
-    const master = current.collections.find((c) => c.name === DEFAULT_NAME);
-    if (!master) return current.collections;
-    return [master, ...current.collections.filter((c) => c !== master)];
+    return current.collections;
   }
 
   function isDefaultCollection(value) {
     const id = typeof value === 'string' ? value : value && value.id;
     const col = current.collections.find((c) => c.id === id);
     return !!(col && col.name === DEFAULT_NAME);
+  }
+
+  function isManualCollection(value) {
+    const id = typeof value === 'string' ? value : value && value.id;
+    const col = current.collections.find((c) => c.id === id);
+    return !!(col && col.name === MANUAL_NAME);
   }
 
   function collection(id) {
@@ -319,16 +351,7 @@
   }
 
   function defaultCollection() {
-    let col = current.collections.find((c) => c.name === DEFAULT_NAME);
-    if (!col) {
-      col = {
-        id: 'default', name: DEFAULT_NAME, color: nextColor(),
-        created_at: new Date().toISOString(), poi_ids: [],
-      };
-      if (current.collections.some((c) => c.id === 'default')) col.id = uid();
-      current.collections.unshift(col);
-    }
-    return col;
+    return ensureManualCollection();
   }
 
   function collectionsOf(entryOrId) {
@@ -406,15 +429,6 @@
     delete current.places[id];
   }
 
-  function dropFromDefaultIfUncollected(id) {
-    const stillReal = current.collections.some((c) => c.name !== DEFAULT_NAME && c.poi_ids.includes(id));
-    if (stillReal) return;
-    const master = current.collections.find((c) => c.name === DEFAULT_NAME);
-    if (!master) return;
-    const i = master.poi_ids.indexOf(id);
-    if (i !== -1) master.poi_ids.splice(i, 1);
-  }
-
   function addToCollection(ids, collectionId, newName) {
     ids = (Array.isArray(ids) ? ids : []).map(resolvePlaceId);
     let col = null;
@@ -450,7 +464,8 @@
   function createCollection(name) {
     const trimmed = String(name || '').trim();
     if (!trimmed) throw new Error('收藏夹名称不能为空');
-    if (trimmed === DEFAULT_NAME) throw new Error('默认收藏已存在，不用重复创建');
+    if (trimmed === DEFAULT_NAME) throw new Error('「默认收藏」已取消，请用其他名字');
+    if (trimmed === MANUAL_NAME) throw new Error('「手动添加」是常驻收藏夹');
     const existing = current.collections.find((c) => c.name === trimmed);
     if (existing) return existing;
     const col = {
@@ -465,9 +480,11 @@
   function renameCollection(id, name) {
     const col = collection(id);
     if (!col) throw new Error('收藏夹不存在');
-    if (col.name === DEFAULT_NAME) throw new Error('默认收藏不能改名');
+    if (col.name === MANUAL_NAME) throw new Error('「手动添加」是常驻收藏夹，不能改名');
     const trimmed = String(name || '').trim();
     if (!trimmed) throw new Error('收藏夹名称不能为空');
+    if (trimmed === DEFAULT_NAME) throw new Error('「默认收藏」已取消，请用其他名字');
+    if (trimmed === MANUAL_NAME) throw new Error('「手动添加」是常驻收藏夹');
     if (current.collections.some((c) => c.id !== id && c.name === trimmed)) {
       throw new Error('已有同名收藏夹');
     }
@@ -479,10 +496,9 @@
   function deleteCollection(id) {
     const index = current.collections.findIndex((c) => c.id === id);
     if (index === -1) throw new Error('收藏夹不存在');
-    if (current.collections[index].name === DEFAULT_NAME) throw new Error('默认收藏不能删除');
+    if (current.collections[index].name === MANUAL_NAME) throw new Error('「手动添加」是常驻收藏夹，不能删除');
     const [col] = current.collections.splice(index, 1);
     col.poi_ids.forEach((pid) => {
-      dropFromDefaultIfUncollected(pid);
       pruneIfUnused(pid);
     });
     save();
@@ -498,7 +514,6 @@
     if (on && i === -1) col.poi_ids.push(id);
     if (!on && i !== -1) {
       col.poi_ids.splice(i, 1);
-      dropFromDefaultIfUncollected(id);
       pruneIfUnused(id);
     }
     save();
@@ -831,6 +846,57 @@
     return m;
   }
 
+  function mapAdditions(mapIdValue) {
+    const key = String(mapIdValue || '');
+    if (!key || !current.map_extras) return [];
+    return current.map_extras[key] || [];
+  }
+
+  function addMapAddition(mapIdValue, placeIdValue) {
+    const key = String(mapIdValue || '');
+    const pid = String(placeIdValue || '');
+    if (!key) throw new Error('地图不存在');
+    const place = current.places[pid];
+    if (!place) throw new Error('地点不存在');
+    current.map_extras = current.map_extras || {};
+    const list = current.map_extras[key] || [];
+    if (!list.some((entry) => entry.placeId === pid)) {
+      list.push({
+        placeId: pid,
+        name: String(place.name || ''),
+        city: String(place.city || ''),
+        adname: String(place.adname || ''),
+        lng: num(place.lng),
+        lat: num(place.lat),
+        category: String(place.category || '其他'),
+        subtype: '',
+        address: String(place.address || ''),
+        note: String(place.note || ''),
+        poi_id: String(place.poi_id || ''),
+        manual: !!place.manual,
+        source_label: String(place.source_label || '手动添加'),
+        source_map: '',
+        imported: false,
+      });
+      current.map_extras[key] = list;
+      save();
+    }
+    return list;
+  }
+
+  function removeMapAddition(mapIdValue, placeIdValue) {
+    const key = String(mapIdValue || '');
+    const pid = String(placeIdValue || '');
+    if (!key || !current.map_extras || !current.map_extras[key]) return false;
+    const before = current.map_extras[key].length;
+    const next = current.map_extras[key].filter((entry) => entry.placeId !== pid);
+    if (next.length === before) return false;
+    if (next.length) current.map_extras[key] = next;
+    else delete current.map_extras[key];
+    save();
+    return true;
+  }
+
   function addManualPlace(fields, collectionId) {
     const f = fields || {};
     const name = String(f.name || '').trim();
@@ -883,7 +949,6 @@
       const i = c.poi_ids.indexOf(id);
       if (i !== -1) c.poi_ids.splice(i, 1);
     });
-    dropFromDefaultIfUncollected(id);
     pruneIfUnused(id);
     save();
   }
@@ -1119,6 +1184,7 @@
       mergeImported(current, incoming);
     }
     migrateCollectionRoutes();
+    migrateDefaultCollections();
     save();
     return current;
   }
@@ -1182,6 +1248,7 @@
     KEY,
     VERSION,
     DEFAULT_NAME,
+    MANUAL_NAME,
     get,
     save,
     placeId,
@@ -1191,7 +1258,8 @@
     realCollectionsOf,
     isCollected,
     isDefaultCollection,
-    syncDefaultCollection,
+    isManualCollection,
+    migrateDefaultCollections,
     toggle,
     upsert,
     upsertMany,
@@ -1223,6 +1291,9 @@
     deleteLocalMap,
     addLocalMapPlaces,
     removeLocalMapPlace,
+    mapAdditions,
+    addMapAddition,
+    removeMapAddition,
     addManualPlace,
     removeEverywhere,
     removeFromCollections,

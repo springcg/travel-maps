@@ -145,8 +145,8 @@
   function collectionSection(col) {
     const all = (col.poi_ids || []).map(resolvePlace).filter(Boolean);
     const places = all.filter(matchesQuery);
-    const master = LIB.isDefaultCollection(col);
-    const title = master ? '全部收藏' : col.name;
+    const locked = LIB.isManualCollection(col);
+    const title = col.name;
     const searching = !!state.q.trim();
     if (searching && !places.length) return '';
     return `<section class="col-section" data-cid="${esc(col.id)}">
@@ -155,11 +155,11 @@
         <h2>${esc(title)}</h2>${col.imported ? '<span class="import-tag">来自导入</span>' : ''}
         <span class="col-sec-count">${searching ? `${places.length} / ${all.length} 个地点` : `${all.length} 个地点`}</span>
         <div class="col-sec-actions">
-          ${master ? '' : '<button class="pl-btn" type="button" data-act="rename">改名</button>'}
-          ${master ? '' : '<button class="pl-btn danger" type="button" data-act="delete">删除</button>'}
+          ${locked ? '' : '<button class="pl-btn" type="button" data-act="rename">改名</button>'}
+          ${locked ? '' : '<button class="pl-btn danger" type="button" data-act="delete">删除</button>'}
         </div>
       </header>
-      <div class="col-sec-body">${places.map((place) => collectionRow(place, col, { readOnly: master })).join('')
+      <div class="col-sec-body">${places.map((place) => collectionRow(place, col, { readOnly: locked })).join('')
         || '<div class="col-sec-empty">这个收藏夹还没有地点。</div>'}</div>
     </section>`;
   }
@@ -287,17 +287,14 @@
 
   function renderFilter() {
     const cols = LIB.collections();
-    const master = cols.find((c) => LIB.isDefaultCollection(c)) || null;
-    const rest = cols.filter((c) => c !== master);
     const total = allCollectedIds().length;
     const wrap = $('#colFilter');
     wrap.innerHTML = filterChip({
       label: '全部收藏',
       count: total,
       active: !state.active,
-      dot: master ? master.color : '',
       attrs: { 'data-all': '1' },
-    }) + rest.map((col) => filterChip({
+    }) + cols.map((col) => filterChip({
       label: col.name,
       count: (col.poi_ids || []).length,
       active: !!state.active?.has(col.id),
@@ -362,7 +359,7 @@
     map = created ? created.map : null;
   }
 
-  function openManualAdd(defaultCollectionId) {
+  function openManualAdd() {
     if (!window.TravelManualPlace) {
       alert('手动添加模块未加载，请刷新页面重试。');
       return;
@@ -375,16 +372,13 @@
     window.TravelManualPlace.open({
       lib: LIB,
       city: (first && first.city) || '',
-      defaultCollectionId: defaultCollectionId
-        || (firstCol ? firstCol.id : null),
       pickLocation: () => window.TravelManualPlace.pickOnMap(map, '在地图上点一下选择位置'),
       onSaved: (saved, col) => {
         state.active = new Set([col.id]);
         writeUrl();
         renderAll({ fit: true });
       },
-      onUndo: (item, col) => {
-        LIB.removeFromCollections(item.id, [col.id]);
+      onUndo: () => {
         renderAll({ fit: true });
       },
     });
@@ -440,6 +434,7 @@
       window.TravelWeather.register({ resolve: (id) => resolvePlace(id) });
     }
     await loadLive();
+    if (window.TravelStarterRoute) await window.TravelStarterRoute.ensure();
     state.active = readActiveFromUrl();
     normalizeActive();
     writeUrl();
@@ -465,7 +460,7 @@
       renderAll({ fit: true });
     });
 
-    $('#addPlaceBtn')?.addEventListener('click', () => openManualAdd(null, false));
+    $('#addPlaceBtn')?.addEventListener('click', () => openManualAdd());
 
     if (window.TravelShare) {
       TravelShare.bind('#shareDataBtn', {

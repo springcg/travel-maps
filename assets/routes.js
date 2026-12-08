@@ -31,6 +31,7 @@
       picked: new Set(),
       candidates: [],
       skipped: 0,
+      fromPlay: false,
     },
   };
 
@@ -241,7 +242,7 @@
 
   function defaultChip(active, count, total, color) {
     return filterChip({
-      label: '默认收藏',
+      label: '全部收藏',
       count: chipCount(count, total),
       active,
       dot: color || '#1f6f6b',
@@ -465,16 +466,14 @@
     const wrap = document.getElementById('routeAddFilters');
     if (!wrap) return;
     const cols = LIB.collections();
-    const master = cols.find((col) => LIB.isDefaultCollection(col)) || LIB.defaultCollection();
-    const rest = cols.filter((col) => col !== master);
-    const ids = new Set(rest.map((col) => col.id));
+    const ids = new Set(cols.map((col) => col.id));
     [...state.add.filters].forEach((id) => { if (!ids.has(id)) state.add.filters.delete(id); });
     const collPool = candidatePool(route, 'collections');
     const allPool = candidatePool(route, 'all');
     const onCollections = state.add.source !== 'all';
     wrap.innerHTML = allPlacesChip(!onCollections, allPool.candidates.length, candidateTotal())
-      + defaultChip(onCollections && !state.add.filters.size, collPool.candidates.length, allCollectedTotal(), master.color)
-      + rest.map((col) => collectionChip(col, onCollections && state.add.filters.has(col.id), collectionCount(col, route), collectionTotal(col))).join('');
+      + defaultChip(onCollections && !state.add.filters.size, collPool.candidates.length, allCollectedTotal())
+      + cols.map((col) => collectionChip(col, onCollections && state.add.filters.has(col.id), collectionCount(col, route), collectionTotal(col))).join('');
   }
 
   function orderModeHtml(route) {
@@ -527,7 +526,10 @@
     wrap.innerHTML = `<section class="route-panel route-play">
       <div class="route-topline">
         <a class="route-back" href="maps.html?tab=routes">← 所有路线</a>
-        <button class="rt-btn primary" type="button" data-act="edit">编辑</button>
+        <div class="route-topline-actions">
+          <button class="rt-btn" type="button" data-act="add-place">＋ 添加地点</button>
+          <button class="rt-btn primary" type="button" data-act="edit">编辑</button>
+        </div>
       </div>
       <header class="route-head">
         <div class="route-name"><i class="col-dot" style="background:${esc(route.color)}"></i><h2>${esc(route.name)}</h2>${route.imported ? '<span class="import-tag">来自导入</span>' : ''}</div>
@@ -554,6 +556,10 @@
       writeUrl();
       if (isMobileLayout()) sheet?.set('full');
       renderAll({ fit: false });
+    });
+
+    wrap.querySelector('[data-act="add-place"]')?.addEventListener('click', () => {
+      openPicker({ fromPlay: true });
     });
 
     wrap.querySelectorAll('.play-row').forEach((row) => {
@@ -627,7 +633,7 @@
       renderAll({ fit: true });
     });
     wrap.querySelector('[data-act="share"]')?.addEventListener('click', () => shareRoute(route));
-    wrap.querySelector('[data-act="batch"]')?.addEventListener('click', openPicker);
+    wrap.querySelector('[data-act="batch"]')?.addEventListener('click', () => openPicker());
 
     wrap.querySelector('#routeAddFilters')?.addEventListener('click', (ev) => {
       const allBtn = ev.target.closest('[data-source]');
@@ -878,7 +884,7 @@
     const col = r && r.collectionId ? LIB.collection(r.collectionId) : null;
     if (col) {
       state.add.source = 'collections';
-      if (!LIB.isDefaultCollection(col)) state.add.filters.add(col.id);
+      state.add.filters.add(col.id);
     }
   }
 
@@ -1137,9 +1143,16 @@
     state.pick.skipped = pool.skipped;
   }
 
-  function openPicker() {
+  function manualCollection() {
+    const name = LIB.MANUAL_NAME || '手动添加';
+    return LIB.collections().find((col) => col.name === name)
+      || LIB.createCollection(name);
+  }
+
+  function openPicker(opts) {
     const route = currentRoute();
     if (!route) return;
+    state.pick.fromPlay = !!(opts && opts.fromPlay);
     state.pick.source = 'collections';
     state.pick.filters.clear();
     state.pick.query = '';
@@ -1147,6 +1160,14 @@
     buildCandidates(route);
     const search = $('#pickSearch');
     search.value = '';
+    const confirm = $('#pickConfirm');
+    if (confirm) confirm.textContent = state.pick.fromPlay ? '加入「手动添加」' : '加入';
+    const hint = document.querySelector('#placePicker .dialog-hint');
+    if (hint) {
+      hint.textContent = state.pick.fromPlay
+        ? '勾选地点收进「手动添加」收藏夹，不会直接加进路线；之后再排站。'
+        : '从收藏夹勾选加入，或点「新建地点」粘贴高德分享链接。';
+    }
     renderPickFilters();
     renderPickList();
     picker.showModal();
@@ -1156,6 +1177,7 @@
   function newPlaceForRoute() {
     const route = currentRoute();
     if (!route) return;
+    const fromPlay = state.pick.fromPlay;
     if (!window.TravelManualPlace) {
       alert('手动添加模块未加载，请刷新页面重试。');
       return;
@@ -1166,40 +1188,42 @@
     window.TravelManualPlace.open({
       lib: LIB,
       city,
-      mode: 'route',
-      submitLabel: '加入路线',
-      defaultCollectionId: null,
+      mode: fromPlay ? 'collect' : 'route',
+      submitLabel: fromPlay ? '添加到收藏' : '加入路线',
       pickLocation: () => window.TravelManualPlace.pickOnMap(map, '在地图上点一下选择位置'),
       onSaved: (saved) => {
         const place = LIB.get().places[saved.id];
         if (!place) return;
+        if (fromPlay) {
+          toast(`已加入「${saved.collection?.name || '手动添加'}」收藏：${place.name}`);
+          return;
+        }
         const first = route.entries.length === 0;
         LIB.addRoutePlaces(route.id, [Object.assign({ placeId: saved.id }, place)]);
         renderAll({ fit: first });
         toast(`已加入路线：${place.name}`);
       },
-      onUndo: (item, col) => {
-        LIB.removeRoutePlace(route.id, item.id);
-        LIB.removeFromCollections(item.id, [col.id]);
-        renderAll({ fit: false });
-      },
+      onUndo: fromPlay
+        ? () => {}
+        : (item) => {
+          LIB.removeRoutePlace(route.id, item.id);
+          renderAll({ fit: false });
+        },
     });
   }
 
   function renderPickFilters() {
     const wrap = $('#pickFilters');
     const cols = LIB.collections();
-    const master = cols.find((col) => LIB.isDefaultCollection(col)) || LIB.defaultCollection();
-    const rest = cols.filter((col) => col !== master);
-    const ids = new Set(rest.map((col) => col.id));
+    const ids = new Set(cols.map((col) => col.id));
     [...state.pick.filters].forEach((id) => { if (!ids.has(id)) state.pick.filters.delete(id); });
     const route = currentRoute();
     const collPool = route ? candidatePool(route, 'collections') : { candidates: state.pick.candidates };
     const allPool = route ? candidatePool(route, 'all') : { candidates: [] };
     const onCollections = state.pick.source !== 'all';
     wrap.innerHTML = allPlacesChip(!onCollections, allPool.candidates.length, candidateTotal())
-      + defaultChip(onCollections && !state.pick.filters.size, collPool.candidates.length, allCollectedTotal(), master.color)
-      + rest.map((col) => collectionChip(col, onCollections && state.pick.filters.has(col.id), collectionCount(col, route), collectionTotal(col))).join('');
+      + defaultChip(onCollections && !state.pick.filters.size, collPool.candidates.length, allCollectedTotal())
+      + cols.map((col) => collectionChip(col, onCollections && state.pick.filters.has(col.id), collectionCount(col, route), collectionTotal(col))).join('');
     $$('[data-source], [data-default], [data-col]', wrap).forEach((btn) => btn.addEventListener('click', () => {
       if (btn.dataset.source) {
         state.pick.source = 'all';
@@ -1299,6 +1323,14 @@
     if (!route) { picker.close(); return; }
     if (!state.pick.picked.size) return;
     const selected = state.pick.candidates.filter((place) => state.pick.picked.has(place.placeId));
+    if (state.pick.fromPlay) {
+      const ids = LIB.upsertMany(selected);
+      const col = manualCollection();
+      LIB.addToCollection(ids, col.id);
+      picker.close();
+      toast(`已加入「手动添加」收藏：${selected.length} 个`);
+      return;
+    }
     const first = route.entries.length === 0;
     LIB.addRoutePlaces(route.id, selected);
     picker.close();
@@ -1413,7 +1445,15 @@
       });
     }
     await loadLive();
+    if (window.TravelStarterRoute) await window.TravelStarterRoute.ensure();
     state.routeId = readRouteFromUrl();
+    if (!state.routeId && new URLSearchParams(location.search).get('open') === '1') {
+      const latest = LIB.routes().slice().sort((a, b) => (
+        String(b.updated_at || b.created_at || '')
+          .localeCompare(String(a.updated_at || a.created_at || ''))
+      ))[0];
+      state.routeId = latest ? latest.id : null;
+    }
     state.edit = !!state.routeId && readEditFromUrl();
     writeUrl();
     applyRouteDefaults(currentRoute());

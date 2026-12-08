@@ -117,10 +117,60 @@
     return res.json();
   }
 
+  async function loadWeatherChip(city) {
+    if (!city) return '';
+    try {
+      const res = await fetch('data/weather.json', { cache: 'no-cache' });
+      if (!res.ok) return '';
+      const doc = await res.json();
+      const entry = doc.cities && doc.cities[city];
+      if (!entry || !entry.casts || !entry.casts.length) return '';
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const cast = entry.casts.find((c) => c.date === today) || entry.casts[0];
+      return `今天 ${cast.day} ${cast.high}°/${cast.low}°`;
+    } catch (err) {
+      return '';
+    }
+  }
+
   function pickFeatured(items) {
     const compact = items.filter((item) => item.entries.length >= 4);
     const pool = compact.length ? compact : items.filter((item) => item.entries.length);
     return pool.sort((a, b) => b.entries.length - a.entries.length)[0] || null;
+  }
+
+  /* 首页优先展示本机「我的路线」里的那条路线，编辑后刷新即可同步。 */
+  async function localFeatured(showcase) {
+    if (!window.TravelLibrary) return null;
+    try {
+      if (window.TravelStarterRoute) await window.TravelStarterRoute.ensure();
+    } catch (err) {}
+    const routes = TravelLibrary.routes();
+    if (!routes.length) return null;
+    const named = showcase && showcase.title
+      ? routes.find((route) => route.name === showcase.title)
+      : null;
+    const route = named || routes.slice().sort((a, b) => (
+      String(b.updated_at || b.created_at || '')
+        .localeCompare(String(a.updated_at || a.created_at || ''))
+    ))[0];
+    if (!route) return null;
+    const entries = (route.entries || []).map(Preview.normalizeEntry).filter(Boolean);
+    if (!entries.length) return null;
+    const cityEntry = (route.entries || []).find((entry) => entry.city) || {};
+    const wxEntry = (route.entries || []).find((entry) => entry.adname || entry.city) || {};
+    return {
+      weatherCity: wxEntry.adname || wxEntry.city || '',
+      item: {
+        meta: { id: route.id, city: cityEntry.city || '', count: entries.length, title: route.name },
+        doc: { route: { order: route.order, color: route.color } },
+        entries,
+        showcase,
+        localRoute: route,
+      },
+    };
   }
 
   function heroFallback() {
@@ -165,17 +215,32 @@
       layer.innerHTML = '<span class="mp-empty">这张地图没有可预览的坐标</span>';
       heroCanvas.classList.remove('has-preview', 'has-basemap');
     }
-    heroHost.href = `map.html?id=${encodeURIComponent(meta.id)}`;
-    heroHost.setAttribute('aria-label', `打开地图：${mapTitle(meta)}`);
+    if (featured.localRoute) {
+      heroHost.href = `routes.html?route=${encodeURIComponent(featured.localRoute.id)}`;
+      heroHost.setAttribute('aria-label', `打开路线：${featured.localRoute.name}`);
+    } else {
+      heroHost.href = featured.showcase
+        ? 'routes.html?open=1'
+        : `map.html?id=${encodeURIComponent(meta.id)}`;
+      heroHost.setAttribute('aria-label', `打开${featured.showcase ? '路线' : '地图'}：${mapTitle(meta)}`);
+    }
     const city = document.getElementById('heroCity');
     if (city) city.textContent = meta.city || '地图库';
     const metaEl = document.getElementById('heroMeta');
     if (metaEl) {
-      metaEl.textContent = `${featured.entries.length || meta.count || 0} 个地点`
-        + (meta.date ? ` · ${meta.date.slice(5)}` : '');
+      const count = featured.entries.length || meta.count || 0;
+      const isRoute = !!(featured.doc.route && featured.doc.route.order);
+      const bits = [`${count} ${isRoute ? '站' : '个地点'}`];
+      if (featured.weather) bits.push(featured.weather);
+      else if (meta.date) bits.push(meta.date.slice(5));
+      metaEl.textContent = bits.join(' · ');
     }
     const title = document.getElementById('heroTitle');
-    if (title) title.textContent = mapTitle(meta);
+    if (title) {
+      title.textContent = featured.localRoute
+        ? featured.localRoute.name
+        : ((featured.showcase && featured.showcase.title) || mapTitle(meta));
+    }
   }
 
   function renderLatest(items) {
@@ -203,10 +268,22 @@
     if (latestSection) latestSection.hidden = !items.length;
   }
 
-  fetch('data/index.json', { cache: 'no-cache' })
-    .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-    .then(async (data) => {
-      const metas = ((data && data.maps) || []).filter((m) => !m.private && m.file).slice(0, 6);
+  Promise.all([
+    fetch('data/index.json', { cache: 'no-cache' }).then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }),
+    fetch('data/showcase.json', { cache: 'no-cache' })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null),
+  ])
+    .then(async ([data, showcase]) => {
+      const allMetas = ((data && data.maps) || []).filter((m) => !m.private && m.file);
+      const metas = allMetas.slice(0, 6);
+      const showMeta = showcase && showcase.map
+        ? allMetas.find((m) => m.id === showcase.map)
+        : null;
+      if (showMeta && !metas.some((m) => m.id === showMeta.id)) metas.push(showMeta);
       const items = (await Promise.all(metas.map(async (meta) => {
         try {
           const doc = await loadDoc(meta.id);
@@ -215,11 +292,23 @@
           return null;
         }
       }))).filter(Boolean);
-      if (!items.length) {
+      const local = await localFeatured(showcase);
+      if (local) {
+        featured = local.item;
+        featured.weather = await loadWeatherChip(local.weatherCity);
+      } else if (items.length) {
+        const showItem = showMeta ? items.find((item) => item.meta.id === showMeta.id) : null;
+        featured = showItem || pickFeatured(items);
+        if (showItem && showcase) {
+          featured.showcase = showcase;
+          if (showcase.route) featured.doc.route = showcase.route;
+          featured.weather = await loadWeatherChip(showcase.weather_city);
+        }
+      }
+      if (!featured) {
         heroFallback();
         return;
       }
-      featured = pickFeatured(items);
       renderHero();
       renderLatest(items.slice(0, 3));
     })

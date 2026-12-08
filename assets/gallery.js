@@ -46,7 +46,8 @@
     if (!root || !window.TravelLibrary) return;
 
     const cols = TravelLibrary.collections();
-    const realCols = cols.filter((c) => !TravelLibrary.isDefaultCollection(c));
+    const realCols = cols.filter((c) => !TravelLibrary.isDefaultCollection(c)
+      && !TravelLibrary.isManualCollection(c));
     const allIds = [...new Set(cols.flatMap((c) => c.poi_ids))];
     const allNote = allIds.length ? '所有收藏夹里的地点' : '先去地图里收藏地点';
     const allCard = `<a class="map-tile" href="collections.html" title="${esc(allNote)}">
@@ -67,8 +68,8 @@
     }).join('');
 
     root.innerHTML = allCard + cards;
-    if (metaEl) metaEl.textContent = `${cols.length} 个收藏夹 · ${allIds.length} 个地点`;
-    setTabCount('collections', cols.length);
+    if (metaEl) metaEl.textContent = `${realCols.length} 个收藏夹 · ${allIds.length} 个地点`;
+    setTabCount('collections', realCols.length);
   }
 
   function shortDate(value) {
@@ -98,8 +99,16 @@
       });
     });
     const allNote = routes.length ? '所有路线里的地点' : '先建一条路线';
+    const allRoutes = routes.map((route) => {
+      const entries = Array.isArray(route.entries) ? route.entries : [];
+      const order = Array.isArray(route.order)
+        ? route.order
+        : entries.map((entry) => entry.placeId || entry.id).filter(Boolean);
+      const color = /^#[0-9a-f]{6}$/i.test(route.color || '') ? route.color : '#1f6f6b';
+      return { order, color };
+    });
     const allCard = `<a class="map-tile" href="routes.html" title="${esc(allNote)}">
-      ${staticPreview('路线', `${routes.length} 条路线`, allEntries, null, allEntries.length ? '暂无坐标' : '还没有地点')}
+      ${staticPreview('路线', `${routes.length} 条路线`, allEntries, allRoutes.length ? { routes: allRoutes } : null, allEntries.length ? '暂无坐标' : '还没有地点')}
       ${tileBody('全部路线', '#1f6f6b', `<span><b>${routes.length}</b> 条路线</span><span><b>${allEntries.length}</b> 个地点</span>`, allNote)}
     </a>`;
 
@@ -401,9 +410,10 @@
     });
   }
 
-  function setupLibrary() {
+  async function setupLibrary() {
     if (!window.TravelLibrary) return;
     TravelLibrary.migrateLegacy();
+    if (window.TravelStarterRoute) await window.TravelStarterRoute.ensure();
     if (window.TravelShare) TravelShare.bind('#shareDataBtn', {});
     renderLibrary();
 

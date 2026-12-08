@@ -7,7 +7,7 @@
 <title>游玩攻略地图 · 一张地图看完一条攻略</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/map-preview.css?v=2">
-<link rel="stylesheet" href="assets/site.css?v=12">
+<link rel="stylesheet" href="assets/site.css?v=13">
 </head>
 <body class="site-body">
 <header class="site-topbar site-shell">
@@ -19,6 +19,7 @@
     <a href="index.html" class="active" aria-current="page">首页</a>
     <a href="maps.html">地图库</a>
     <a href="guide.html">指南</a>
+    <a href="make.html">制作地图</a>
   </nav>
 </header>
 
@@ -43,12 +44,42 @@
       </div>
       <div class="hero-map-foot">
         <div class="hero-foot-text">
-          <span class="hero-foot-kicker">精选地图</span>
+          <span class="hero-foot-kicker">精选路线</span>
           <strong id="heroTitle">从地图库挑一张开始</strong>
         </div>
         <span class="hero-map-go">打开 →</span>
       </div>
     </a>
+  </section>
+
+  <section class="home-section home-route" id="routeShowcase">
+    <div class="home-section-head">
+      <div>
+        <p class="home-kicker">路线 + 天气</p>
+        <h2>把地点排成一条能走的路线</h2>
+      </div>
+      <a class="home-more" href="routes.html">打开我的路线 →</a>
+    </div>
+    <div class="route-showcase">
+      <div class="route-showcase-copy">
+        <p>选一个城市、几个想去的点，按距离排好顺序；每一站直接看出发当天的天气，手机打开就能带着走。</p>
+        <ul>
+          <li><b>排站</b><span>按距离自动排序，也能手动拖动调整。</span></li>
+          <li><b>天气</b><span>每个站点显示所选出发日的预报。</span></li>
+          <li><b>分享</b><span>一条链接发给朋友，打开就能用。</span></li>
+        </ul>
+        <a class="btn-primary" href="routes.html">试着排一条 →</a>
+      </div>
+      <div class="route-showcase-devices">
+        <figure class="showcase-frame desktop">
+          <div class="showcase-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+          <img src="assets/showcase/route-desktop.jpg" alt="桌面端「郑州一日路线」：左侧是 6 个站点和当天天气，右侧是带编号的真实地图" loading="lazy">
+        </figure>
+        <figure class="showcase-frame phone">
+          <img src="assets/showcase/route-mobile.jpg" alt="手机端「郑州一日路线」：地图上标出路线，底部列表显示每站天气" loading="lazy">
+        </figure>
+      </div>
+    </div>
   </section>
 
   <section class="home-section" id="latestSection" hidden>
@@ -76,7 +107,7 @@
     <article class="home-use">
       <span class="home-use-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <h3>带走</h3>
-      <p>导出 HTML 分享，JSON 备份备注和图片。</p>
+      <p>分享链接、二维码或海报，也能导出离线 HTML；JSON 备份备注和图片。</p>
     </article>
   </section>
 
@@ -100,7 +131,9 @@
   </div>
 </footer>
 
-<script src="assets/map-preview.js?v=3"></script>
-<script src="assets/site.js?v=10" defer></script>
+<script src="assets/library.js?v=25"></script>
+<script src="assets/starter-route.js?v=5"></script>
+<script src="assets/map-preview.js?v=5"></script>
+<script src="assets/site.js?v=14" defer></script>
 </body>
 </html>
