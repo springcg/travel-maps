@@ -152,10 +152,8 @@
     const named = showcase && showcase.title
       ? routes.find((route) => route.name === showcase.title)
       : null;
-    const route = named || routes.slice().sort((a, b) => (
-      String(b.updated_at || b.created_at || '')
-        .localeCompare(String(a.updated_at || a.created_at || ''))
-    ))[0];
+    // 首页固定展示示例路线；本机没有这条路线时退回郑州地图，不拿别的路线顶替。
+    const route = named;
     if (!route) return null;
     const entries = (route.entries || []).map(Preview.normalizeEntry).filter(Boolean);
     if (!entries.length) return null;
@@ -219,10 +217,8 @@
       heroHost.href = `routes.html?route=${encodeURIComponent(featured.localRoute.id)}`;
       heroHost.setAttribute('aria-label', `打开路线：${featured.localRoute.name}`);
     } else {
-      heroHost.href = featured.showcase
-        ? 'routes.html?open=1'
-        : `map.html?id=${encodeURIComponent(meta.id)}`;
-      heroHost.setAttribute('aria-label', `打开${featured.showcase ? '路线' : '地图'}：${mapTitle(meta)}`);
+      heroHost.href = `map.html?id=${encodeURIComponent(meta.id)}`;
+      heroHost.setAttribute('aria-label', `打开地图：${mapTitle(meta)}`);
     }
     const city = document.getElementById('heroCity');
     if (city) city.textContent = meta.city || '地图库';
