@@ -114,6 +114,14 @@ def main() -> int:
         "cities": result,
     }
 
+    # key 失效或大面积限流时不要覆盖已有数据
+    if not result:
+        print("全部区县查询失败，保留原文件", file=sys.stderr)
+        return 1
+    if len(result) * 2 < len(cities):
+        print(f"只成功 {len(result)}/{len(cities)}，失败过多，不回写", file=sys.stderr)
+        return 1
+
     old = None
     if OUT.exists():
         try:
