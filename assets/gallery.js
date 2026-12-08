@@ -421,7 +421,7 @@
         if (!name) return;
         try {
           const route = TravelLibrary.createRoute(name);
-          location.href = `routes.html?route=${encodeURIComponent(route.id)}`;
+          location.href = `routes.html?route=${encodeURIComponent(route.id)}&edit=1`;
         } catch (e) {
           alert(e.message);
         }

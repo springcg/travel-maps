@@ -962,6 +962,29 @@ body.routes-page{height:100dvh;overflow:hidden}
 .route-empty-card .primary-btn{margin-top:12px}
 .route-back{align-self:flex-start;border:0;background:none;color:var(--teal);padding:0 0 8px;
   font:600 12px var(--sans);cursor:pointer;text-decoration:none;display:inline-block}
+.route-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 8px}
+.route-topline .route-back{padding:0}
+
+/* 游玩页：站点时间线 */
+.route-play .route-head{padding-bottom:0}
+.play-meta{margin:0 4px 8px;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.play-list{padding:2px 2px 10px}
+.play-row{align-items:center;gap:10px;padding:11px 6px}
+.play-row .route-main{gap:3px}
+.play-row .route-main > .play-line{order:0}
+.play-row .route-main > .spot-wx{order:1;margin:1px 0 0}
+.play-row .route-main > strong{order:2;font-size:14px}
+.play-row .route-main > .manual-tag{order:2}
+.play-row .route-main > small{order:3}
+.play-line{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:10.5px;
+  line-height:1.4;color:var(--muted)}
+.play-line b{font-size:11.5px;font-weight:700;color:var(--ink)}
+.play-date{font-variant-numeric:tabular-nums}
+.play-nav{flex:none;align-self:center;display:inline-flex;align-items:center;justify-content:center;
+  padding:6px 10px;border:1px solid #cfe2dd;border-radius:999px;background:#eef7f4;
+  color:var(--teal);font:650 12px var(--sans);line-height:1.2;text-decoration:none;white-space:nowrap}
+.play-nav:hover{background:#e1f1eb}
+.play-row.no-coord .play-nav{display:none}
 .route-head-actions{display:flex;align-items:center;gap:4px;flex:none}
 .route-nocoord{color:#a23b2e!important;white-space:normal!important;line-height:1.5}
 .route-panel .route-foot .tool-btn{flex:none}

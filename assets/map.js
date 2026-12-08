@@ -1111,7 +1111,7 @@ function setupSharedBar() {
       const saved = window.TravelShareLink.saveToLibrary(SHARED);
       btn.disabled = true;
       btn.textContent = '已保存';
-      bar.insertAdjacentHTML('beforeend', `<a class="side-action" href="routes.html?route=${encodeURIComponent(saved.id)}">去编辑</a>`);
+      bar.insertAdjacentHTML('beforeend', `<a class="side-action" href="routes.html?route=${encodeURIComponent(saved.id)}&edit=1">去编辑</a>`);
       banner('已保存到「我的路线」，可以接着编辑。', true);
     } catch (err) {
       banner('保存失败：' + err.message, true);

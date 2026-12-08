@@ -15,6 +15,7 @@
 
   const state = {
     routeId: null,
+    edit: false,
     live: new Map(),
     liveList: [],
     titles: new Map(),
@@ -88,6 +89,12 @@
     return route.entries.filter((entry) => !ids.has(entry.placeId));
   }
 
+  /* 游玩页按站点顺序展示；还没串顺序的路线退回地点列表，避免整页空白。 */
+  function stationEntries(route) {
+    const ordered = orderedEntries(route);
+    return ordered.length ? ordered : (route.entries || []);
+  }
+
   function candidatePool(route, source) {
     if (source === 'all') {
       const inRoute = new Set(route.entries.map((entry) => entry.placeId));
@@ -127,10 +134,20 @@
     return id && LIB.route(id) ? id : null;
   }
 
+  function readEditFromUrl() {
+    return new URLSearchParams(location.search).get('edit') === '1';
+  }
+
   function writeUrl() {
     const url = new URL(location.href);
-    if (state.routeId) url.searchParams.set('route', state.routeId);
-    else url.searchParams.delete('route');
+    if (state.routeId) {
+      url.searchParams.set('route', state.routeId);
+      if (state.edit) url.searchParams.set('edit', '1');
+      else url.searchParams.delete('edit');
+    } else {
+      url.searchParams.delete('route');
+      url.searchParams.delete('edit');
+    }
     history.replaceState(null, '', url.pathname + url.search);
   }
 
@@ -154,6 +171,19 @@
 
   function routeSub(place) {
     return [place.category || '其他', place.address].filter(Boolean).map(esc).join(' · ');
+  }
+
+  function weekdayLabel(date) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return `${m[2]}/${m[3]} 周${'日一二三四五六'[d.getDay()]}`;
+  }
+
+  function amapNavUrl(place) {
+    if (!hasCoord(place)) return '';
+    return `https://uri.amap.com/navigation?to=${place.lng},${place.lat},${encodeURIComponent(place.name || '')}`
+      + '&mode=car&coordinate=gaode&src=travel-viewer&callnative=1';
   }
 
   let toastTimer = null;
@@ -295,9 +325,9 @@
 
   function updateMeta(route) {
     if (route) {
-      const total = route.entries.length;
+      const count = state.edit ? route.entries.length : stationEntries(route).length;
       const missing = route.entries.filter((entry) => !hasCoord(entry)).length;
-      $('#sheetMini').textContent = `路线 · ${total} 个地点`;
+      $('#sheetMini').textContent = state.edit ? `路线 · ${count} 个地点` : `路线 · ${count} 站`;
       const note = $('#routeNoCoord');
       if (missing) {
         note.hidden = false;
@@ -322,7 +352,8 @@
 
   function renderSidebar(route) {
     const wrap = $('#groups');
-    if (route) renderEditor(route, wrap);
+    if (route && state.edit) renderEditor(route, wrap);
+    else if (route) renderPlay(route, wrap);
     else renderList(wrap);
   }
 
@@ -486,6 +517,64 @@
     </div>`;
   }
 
+  function playRow(entry, index, route) {
+    const missing = !hasCoord(entry);
+    const nav = missing ? '' : `<a class="play-nav" href="${esc(amapNavUrl(entry))}" target="_blank" rel="noopener" aria-label="高德导航到${esc(entry.name)}">导航</a>`;
+    return `<div class="route-row play-row${missing ? ' no-coord' : ''}" data-pid="${esc(entry.placeId)}" data-index="${index}" role="button" tabindex="0">
+      <span class="route-no" style="background:${esc(route.color || '#1f6f6b')}">${index + 1}</span>
+      <div class="route-main">
+        <span class="play-line"><b>第 ${index + 1} 站</b><span class="play-date">${esc(weekdayLabel(addDays(routeStartDate(route), index)))}</span></span>
+        <strong>${esc(entry.name)}</strong>${entry.manual ? '<span class="manual-tag">手动添加</span>' : ''}
+        <small>${routeSub(entry) || '暂无地址'}</small>
+        ${missing ? '<small class="route-nocoord">未定位，不会显示在地图上</small>' : ''}
+      </div>
+      ${nav}
+    </div>`;
+  }
+
+  function renderPlay(route, wrap) {
+    const stations = stationEntries(route);
+    const start = routeStartDate(route);
+    const startSet = /^\d{4}-\d{2}-\d{2}$/.test(route.start_date || '');
+    const missing = stations.filter((entry) => !hasCoord(entry)).length;
+    const meta = `${stations.length} 站 · 出发 ${weekdayLabel(start)}${startSet ? '' : '（未设置，按今天）'}${missing ? ` · ${missing} 个未定位` : ''}`;
+    wrap.innerHTML = `<section class="route-panel route-play">
+      <div class="route-topline">
+        <a class="route-back" href="maps.html?tab=routes">← 所有路线</a>
+        <button class="rt-btn primary" type="button" data-act="edit">编辑</button>
+      </div>
+      <header class="route-head">
+        <div class="route-name"><i class="col-dot" style="background:${esc(route.color)}"></i><h2>${esc(route.name)}</h2>${route.imported ? '<span class="import-tag">来自导入</span>' : ''}</div>
+      </header>
+      <p class="play-meta">${esc(meta)}</p>
+      <div class="route-list play-list">${stations.length
+        ? stations.map((entry, index) => playRow(entry, index, route)).join('')
+        : '<p class="route-rest-empty">这条路线还没有站点。点右上角「编辑」添加地点。</p>'}</div>
+    </section>`;
+
+    wrap.querySelector('[data-act="edit"]')?.addEventListener('click', () => {
+      state.edit = true;
+      writeUrl();
+      if (isMobileLayout()) sheet?.set('full');
+      renderAll({ fit: false });
+    });
+
+    wrap.querySelectorAll('.play-row').forEach((row) => {
+      const entry = route.entries.find((item) => item.placeId === row.dataset.pid);
+      if (!entry) return;
+      row.addEventListener('click', (ev) => {
+        if (ev.target.closest('a, button')) return;
+        focusRoutePlace(entry);
+      });
+      row.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        if (ev.target.closest('a, button')) return;
+        ev.preventDefault();
+        focusRoutePlace(entry);
+      });
+    });
+  }
+
   function renderEditor(route, wrap) {
     const entries = route.entries;
     const ordered = orderedEntries(route);
@@ -496,7 +585,10 @@
       ? `<p class="route-source-line">候选点来自收藏夹「${esc(LIB.isDefaultCollection(sourceCol) ? '全部收藏' : sourceCol.name)}」，地图上只显示那里还没加进路线的地点。<a href="collections.html">去收藏夹</a></p>`
       : '';
     wrap.innerHTML = `<section class="route-panel route-editor">
-      <a class="route-back" href="maps.html?tab=routes">← 所有路线</a>
+      <div class="route-topline">
+        <a class="route-back" href="maps.html?tab=routes">← 所有路线</a>
+        <button class="rt-btn primary" type="button" data-act="done">完成</button>
+      </div>
       <header class="route-head">
         <div class="route-name"><i class="col-dot" style="background:${esc(route.color)}"></i><h2>${esc(route.name)}</h2>${route.imported ? '<span class="import-tag">来自导入</span>' : ''}</div>
         <div class="route-head-actions">
@@ -517,6 +609,12 @@
       ${orderModeHtml(route)}
     </section>`;
 
+    wrap.querySelector('[data-act="done"]')?.addEventListener('click', () => {
+      state.edit = false;
+      writeUrl();
+      if (isMobileLayout()) sheet?.set('half');
+      renderAll({ fit: false });
+    });
     wrap.querySelector('[data-act="rename"]')?.addEventListener('click', () => {
       const name = (prompt('重命名路线', route.name) || '').trim();
       if (!name || name === route.name) return;
@@ -531,6 +629,7 @@
       if (!confirm(`删除路线「${route.name}」？收藏的地点不会被删除。`)) return;
       LIB.deleteRoute(route.id);
       state.routeId = null;
+      state.edit = false;
       writeUrl();
       if (isMobileLayout()) sheet?.set('half');
       renderAll({ fit: true });
@@ -797,13 +896,15 @@
     }
   }
 
-  function openRoute(id) {
+  function openRoute(id, options) {
+    const opts = options || {};
     const r = LIB.route(id);
     if (!r) return;
     state.routeId = id;
+    state.edit = !!opts.edit;
     applyRouteDefaults(r);
     writeUrl();
-    if (isMobileLayout()) sheet?.set('full');
+    if (isMobileLayout()) sheet?.set(state.edit ? 'full' : 'half');
     renderAll({ fit: true });
   }
 
@@ -812,7 +913,7 @@
     if (!name) return;
     try {
       const route = LIB.createRoute(name);
-      openRoute(route.id);
+      openRoute(route.id, { edit: true });
     } catch (err) {
       alert(err.message);
     }
@@ -903,43 +1004,58 @@
     const points = [];
     let candidatePoints = [];
     if (route) {
-      const order = orderIds(route);
       const start = routeStartDate(route);
-      const position = new Map(order.map((id, index) => [id, index + 1]));
-      route.entries.forEach((entry) => {
-        if (!hasCoord(entry)) return;
-        const pos = position.get(entry.placeId) || 0;
-        const actions = [];
-        if (!pos) {
+      if (!state.edit) {
+        stationEntries(route).forEach((entry, index) => {
+          if (!hasCoord(entry)) return;
+          addMarker(entry, guideNoFor(entry), {
+            routeNumber: index + 1,
+            routeColor: route.color,
+            popup: true,
+            weatherDate: addDays(start, index),
+            status: `第 ${index + 1} 站`,
+          });
+          points.push([entry.lat, entry.lng]);
+        });
+        drawRouteLine(stationEntries(route), route.color);
+      } else {
+        const order = orderIds(route);
+        const position = new Map(order.map((id, index) => [id, index + 1]));
+        route.entries.forEach((entry) => {
+          if (!hasCoord(entry)) return;
+          const pos = position.get(entry.placeId) || 0;
+          const actions = [];
+          if (!pos) {
+            actions.push({
+              label: '下一站',
+              onClick: () => {
+                LIB.appendToRouteOrder(route.id, entry.placeId);
+                rerender({ fit: false });
+                toast(`已加为下一站：${entry.name}`);
+              },
+            });
+          }
           actions.push({
-            label: '下一站',
+            label: '移出路线',
             onClick: () => {
-              LIB.appendToRouteOrder(route.id, entry.placeId);
+              LIB.removeRoutePlace(route.id, entry.placeId);
               rerender({ fit: false });
-              toast(`已加为下一站：${entry.name}`);
+              toast(`已移出路线：${entry.name}`);
             },
           });
-        }
-        actions.push({
-          label: '移出路线',
-          onClick: () => {
-            LIB.removeRoutePlace(route.id, entry.placeId);
-            rerender({ fit: false });
-            toast(`已移出路线：${entry.name}`);
-          },
+          addMarker(entry, guideNoFor(entry), {
+            routeNumber: pos || null,
+            routeColor: route.color,
+            popup: true,
+            weatherDate: pos ? addDays(start, pos - 1) : '',
+            status: pos ? `已在第 ${pos} 站` : '已选进路线，还没串顺序',
+            actions,
+          });
+          points.push([entry.lat, entry.lng]);
         });
-        addMarker(entry, guideNoFor(entry), {
-          routeNumber: pos || null,
-          routeColor: route.color,
-          popup: true,
-          weatherDate: pos ? addDays(start, pos - 1) : '',
-          status: pos ? `已在第 ${pos} 站` : '已选进路线，还没串顺序',
-          actions,
-        });
-        points.push([entry.lat, entry.lng]);
-      });
-      candidatePoints = renderCandidates(route);
-      drawRouteLine(orderedEntries(route), route.color);
+        candidatePoints = renderCandidates(route);
+        drawRouteLine(orderedEntries(route), route.color);
+      }
     } else {
       allCollectedIds().map(resolvePlace).filter(Boolean).filter(hasCoord).forEach((place) => {
         addMarker(place);
@@ -970,7 +1086,7 @@
     if (map) {
       map.on('zoomend', () => {
         const route = currentRoute();
-        if (route) drawRouteLine(orderedEntries(route), route.color);
+        if (route) drawRouteLine(state.edit ? orderedEntries(route) : stationEntries(route), route.color);
       });
     }
   }
@@ -1253,9 +1369,10 @@
     }
     await loadLive();
     state.routeId = readRouteFromUrl();
+    state.edit = !!state.routeId && readEditFromUrl();
     writeUrl();
     applyRouteDefaults(currentRoute());
-    if (state.routeId && isMobileLayout()) sheet?.set('full');
+    if (state.routeId && isMobileLayout()) sheet?.set(state.edit ? 'full' : 'half');
     renderAll({ fit: true });
     $('#newRouteBtn').addEventListener('click', newRoute);
     if (window.TravelShare) TravelShare.bind('#shareDataBtn', () => shareOptions());
