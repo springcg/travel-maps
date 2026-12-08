@@ -1093,9 +1093,3 @@ body.routes-page{height:100dvh;overflow:hidden}
 .wx-t{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .wx-day.rain .wx-w{color:#2b6cb0}.wx-day.snow .wx-w{color:#2c7a8a}.wx-day.sun .wx-w{color:#b7791f}
 .wx-pending{font-size:11.5px;color:var(--muted);line-height:1.6}
-.route-date-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 4px 10px;
-  font-size:11px;color:var(--muted)}
-.route-date-row label{font-weight:600;color:var(--ink)}
-.route-date-row input{border:1px solid var(--line);border-radius:7px;background:#fff;padding:4px 7px;
-  font:inherit;font-size:11.5px;color:var(--ink)}
-.route-date-row span{flex:1 1 100%;line-height:1.5}

@@ -591,11 +591,6 @@
       </header>
       <p class="route-hint">${hint}</p>
       ${sourceLine}
-      <div class="route-date-row">
-        <label for="routeStartDate">出发日期</label>
-        <input id="routeStartDate" type="date" value="${esc(routeStartDate(route))}">
-        <span>站点天气按这个日期显示</span>
-      </div>
       <div id="routeAddFilters" class="route-filters" role="group" aria-label="地图上显示哪些候选地点"></div>
       ${orderModeHtml(route)}
     </section>`;
@@ -627,12 +622,6 @@
     });
     wrap.querySelector('[data-act="share"]')?.addEventListener('click', () => shareRoute(route));
     wrap.querySelector('[data-act="batch"]')?.addEventListener('click', openPicker);
-
-    wrap.querySelector('#routeStartDate')?.addEventListener('change', (ev) => {
-      LIB.setRouteStartDate(route.id, ev.target.value);
-      renderAll({ fit: false });
-      window.TravelWeather?.refresh();
-    });
 
     wrap.querySelector('#routeAddFilters')?.addEventListener('click', (ev) => {
       const allBtn = ev.target.closest('[data-source]');
