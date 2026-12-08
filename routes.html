@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>我的路线</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=74">
+<link rel="stylesheet" href="assets/style.css?v=77">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 </head>
 <body class="routes-page">
@@ -43,12 +43,13 @@
 
 <dialog id="placePicker" class="collect-dialog route-picker-dialog">
   <h3>添加地点</h3>
-  <p class="dialog-hint">按收藏夹筛选后可以全选整批加入，也可以搜索补点。</p>
+  <p class="dialog-hint">从收藏夹勾选加入，或点「新建地点」粘贴高德分享链接。</p>
   <input id="pickSearch" class="search route-pick-search" type="search" placeholder="搜索地点、地址、类型…" autocomplete="off">
   <div id="pickFilters" class="route-pick-filters"></div>
   <div id="pickList" class="route-pick-list"></div>
   <p id="pickNote" class="route-pick-note" hidden></p>
   <div class="dialog-actions route-pick-actions">
+    <button id="pickNew" class="tool-btn" type="button">＋ 新建地点</button>
     <button id="pickAll" class="tool-btn" type="button">全选当前</button>
     <span id="pickCount" class="route-pick-count">已选 0 个</span>
     <button id="pickCancel" class="tool-btn" type="button">取消</button>
@@ -66,6 +67,8 @@
 <script src="assets/share-link.js?v=3"></script>
 <script src="assets/icons.js?v=3"></script>
 <script src="assets/categories.js?v=7"></script>
+<script src="assets/link-resolver.js?v=3"></script>
+<script src="assets/manual-place.js?v=3"></script>
 <script src="assets/place-data.js?v=5"></script>
 <script src="assets/export-html.js?v=13"></script>
 <script src="assets/route-draw.js?v=1"></script>
@@ -74,6 +77,6 @@
 <script src="assets/map-gestures.js?v=2"></script>
 <script src="assets/geolocate.js?v=2"></script>
 <script src="assets/map-base.js?v=2"></script>
-<script src="assets/routes.js?v=36"></script>
+<script src="assets/routes.js?v=38"></script>
 </body>
 </html>

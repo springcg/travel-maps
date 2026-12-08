@@ -24,7 +24,7 @@
   const state = {
     q: '',
     cats: new Set(),
-    source: 'all',
+    sources: new Set(),
     places: [],
     visible: [],
     byId: new Map(),
@@ -103,9 +103,10 @@
 
   function filtered() {
     const q = state.q.trim().toLowerCase();
+    const allSources = allSourcesSelected();
     return state.places.filter((place) => {
       if (state.cats.size && !state.cats.has(place.category || '其他')) return false;
-      if (state.source !== 'all' && !(place.sources || []).some((s) => s.id === state.source)) return false;
+      if (!allSources && !(place.sources || []).some((source) => state.sources.has(source.id))) return false;
       if (!q) return true;
       const hay = [
         place.name, place.display_name, place.original_name, place.category, place.subtype,
@@ -115,15 +116,23 @@
     });
   }
 
+  function groupTitle(place) {
+    const sources = place.sources || [];
+    const chosen = allSourcesSelected()
+      ? null
+      : sources.find((source) => state.sources.has(source.id));
+    return (chosen || sources[0])?.title || place.city || '未分类攻略';
+  }
+
   function renderList(places) {
     const wrap = $('#groups');
     if (!places.length) {
-      wrap.innerHTML = '<div class="all-empty">没有匹配的地点。<span>换个关键词，或取消类型筛选。</span></div>';
+      wrap.innerHTML = '<div class="all-empty">没有匹配的地点。<span>换个关键词，或调整类型/攻略筛选。</span></div>';
       return;
     }
     const groups = new Map();
     places.forEach((place) => {
-      const title = (place.sources || [])[0]?.title || place.city || '未分类攻略';
+      const title = groupTitle(place);
       if (!groups.has(title)) groups.set(title, []);
       groups.get(title).push(place);
     });
@@ -295,15 +304,102 @@
     }));
   }
 
-  function renderSourceSelect() {
-    const select = $('#allSource');
-    select.innerHTML = '<option value="all">全部攻略</option>'
-      + state.indexMaps.map((m) => `<option value="${esc(m.id)}">${esc(m.title || m.city || m.id)}</option>`).join('');
-    select.value = state.source;
-    select.addEventListener('change', () => {
-      state.source = select.value;
+  function allSourcesSelected() {
+    return !state.sources.size || state.sources.size >= state.indexMaps.length;
+  }
+
+  function sourceSummary() {
+    if (allSourcesSelected()) return '全部攻略';
+    if (state.sources.size === 1) {
+      const id = [...state.sources][0];
+      const meta = state.indexMaps.find((item) => item.id === id);
+      return meta ? (meta.title || meta.city || meta.id) : '1 个攻略';
+    }
+    return `${state.sources.size} 个攻略`;
+  }
+
+  function updateSourceButton() {
+    const btn = document.getElementById('allSourceBtn');
+    const label = document.getElementById('allSourceLabel');
+    if (label) label.textContent = sourceSummary();
+    if (btn) {
+      btn.disabled = !state.indexMaps.length;
+      btn.setAttribute('aria-label', `按来源攻略筛选，当前：${sourceSummary()}`);
+    }
+  }
+
+  function sourceCounts() {
+    const counts = new Map();
+    state.places.forEach((place) => {
+      new Set((place.sources || []).map((source) => source.id)).forEach((id) => {
+        counts.set(id, (counts.get(id) || 0) + 1);
+      });
+    });
+    return counts;
+  }
+
+  function renderSourceList() {
+    const list = document.getElementById('sourceList');
+    if (!list) return;
+    if (!state.indexMaps.length) {
+      list.innerHTML = '<p class="src-empty">暂无攻略地图</p>';
+      updateSourceButton();
+      return;
+    }
+    const counts = sourceCounts();
+    const all = allSourcesSelected();
+    const allByDefault = !state.sources.size;
+    const scrollTop = list.scrollTop;
+    const allRow = `<label class="src-opt src-all${all ? ' on' : ''}">
+      <input type="checkbox" data-source-all${all ? ' checked' : ''}>
+      <span class="src-title"><strong>全部攻略</strong><small>${state.places.length} 个地点</small></span>
+    </label>`;
+    const rows = state.indexMaps.map((meta) => {
+      const title = meta.title || meta.city || meta.id;
+      const count = counts.get(meta.id) || 0;
+      const checked = allByDefault ? false : state.sources.has(meta.id);
+      return `<label class="src-opt${checked ? ' on' : ''}">
+        <input type="checkbox" data-source="${esc(meta.id)}"${checked ? ' checked' : ''}>
+        <span class="src-title"><strong>${esc(title)}</strong><small>${count} 个地点</small></span>
+      </label>`;
+    }).join('');
+    list.innerHTML = allRow + rows;
+    list.scrollTop = scrollTop;
+    updateSourceButton();
+  }
+
+  function setupSourcePicker() {
+    const btn = document.getElementById('allSourceBtn');
+    const dlg = document.getElementById('sourceDialog');
+    const list = document.getElementById('sourceList');
+    const done = document.getElementById('sourceDone');
+    if (!btn || !dlg || !list) return;
+
+    btn.addEventListener('click', () => {
+      renderSourceList();
+      if (!dlg.open) dlg.showModal();
+    });
+
+    list.addEventListener('change', (ev) => {
+      const input = ev.target.closest('input[data-source], input[data-source-all]');
+      if (!input) return;
+      if (input.hasAttribute('data-source-all')) {
+        state.sources.clear();
+        renderSourceList();
+        render({ fit: true });
+        return;
+      }
+      const id = input.dataset.source;
+      if (!id) return;
+      if (input.checked) state.sources.add(id);
+      else state.sources.delete(id);
+      renderSourceList();
       render({ fit: true });
     });
+
+    done?.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+    updateSourceButton();
   }
 
   function setupMap() {
@@ -328,9 +424,12 @@
       return;
     }
     const parts = ['所有地点'];
-    if (state.source !== 'all') {
-      const meta = state.indexMaps.find((item) => item.id === state.source);
-      if (meta) parts.push(meta.title || meta.city || meta.id);
+    if (!allSourcesSelected()) {
+      const titles = state.indexMaps
+        .filter((item) => state.sources.has(item.id))
+        .map((item) => item.title || item.city || item.id);
+      if (titles.length === 1) parts.push(titles[0]);
+      else if (titles.length > 1) parts.push(`${titles.length} 个攻略`);
     }
     if (state.cats.size) parts.push([...state.cats].join('、'));
     if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
@@ -365,7 +464,7 @@
       $('#allMeta').textContent = '地点数据加载失败，请确认 data/index.json 可访问。';
       return;
     }
-    renderSourceSelect();
+    setupSourcePicker();
     renderCategories();
     render({ fit: true });
     if (window.TravelShare) {

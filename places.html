@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>所有地点</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/style.css?v=74">
+<link rel="stylesheet" href="assets/style.css?v=78">
 </head>
 <body class="allplaces">
 <div class="app" id="app">
@@ -24,7 +24,10 @@
       </div>
       <div class="search-row">
         <input id="allSearch" class="search" type="search" placeholder="搜索地点、地址、类型…" autocomplete="off">
-        <select id="allSource" class="all-select" aria-label="按来源攻略筛选"></select>
+        <button id="allSourceBtn" class="all-source-btn" type="button" aria-haspopup="dialog" aria-controls="sourceDialog" aria-label="按来源攻略筛选" disabled>
+          <span id="allSourceLabel" class="all-source-label">全部攻略</span>
+          <i class="src-caret" aria-hidden="true">▾</i>
+        </button>
       </div>
       <div id="allCats" class="legend" role="group" aria-label="按类别筛选"></div>
     </header>
@@ -41,6 +44,15 @@
     <div id="geoMsg" class="geo-msg" hidden></div>
   </div>
 </div>
+
+<dialog id="sourceDialog" class="collect-dialog source-dialog" aria-labelledby="sourceTitle">
+  <h3 id="sourceTitle">选择攻略地图</h3>
+  <p class="dialog-hint">勾选后立即生效；不勾选任何攻略时显示全部地点。</p>
+  <div id="sourceList" class="src-list"></div>
+  <div class="dialog-actions">
+    <button id="sourceDone" class="primary-btn" type="button">完成</button>
+  </div>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="assets/core.js?v=4"></script>
@@ -59,6 +71,6 @@
 <script src="assets/map-gestures.js?v=2"></script>
 <script src="assets/geolocate.js?v=2"></script>
 <script src="assets/map-base.js?v=2"></script>
-<script src="assets/places.js?v=17"></script>
+<script src="assets/places.js?v=18"></script>
 </body>
 </html>

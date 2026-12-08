@@ -10,7 +10,6 @@
     景点: 'sight', 美食: 'food', 住宿: 'stay', 购物: 'shop',
     玩乐: 'play', 交通: 'transit', 其他: 'other',
   };
-  const REAL_MAP_MAX_KM = 120;
   const TILE_SIZE = 256;
   const DEFAULT_W = 320;
   const DEFAULT_H = 138;
@@ -85,25 +84,6 @@
     return `<svg class="mp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${line}${dots}</svg>`;
   }
 
-  function distanceKm(a, b) {
-    const rad = Math.PI / 180;
-    const dLat = (b.lat - a.lat) * rad;
-    const dLng = (b.lng - a.lng) * rad;
-    const s = Math.sin(dLat / 2) ** 2
-      + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
-    return 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, s)));
-  }
-
-  function farthestKm(entries) {
-    let max = 0;
-    for (let i = 0; i < entries.length; i += 1) {
-      for (let j = i + 1; j < entries.length; j += 1) {
-        max = Math.max(max, distanceKm(entries[i], entries[j]));
-      }
-    }
-    return max;
-  }
-
   function project(lng, lat, zoom) {
     const size = TILE_SIZE * 2 ** zoom;
     const clamped = Math.max(-85.0511, Math.min(85.0511, lat));
@@ -118,8 +98,6 @@
     if (!entries.length) return '';
     const options = opts || {};
     const { width: W, height: H, pad } = optionSize(options);
-    const maxKm = options.maxKm || REAL_MAP_MAX_KM;
-    if (farthestKm(entries) > maxKm) return '';
 
     const lngs = entries.map((entry) => entry.lng);
     const lats = entries.map((entry) => entry.lat);
@@ -130,12 +108,12 @@
     let zoom = 13;
 
     if (entries.length > 1) {
-      for (zoom = 15; zoom >= 4; zoom -= 1) {
+      for (zoom = 15; zoom >= 1; zoom -= 1) {
         const nw = project(minLng, maxLat, zoom);
         const se = project(maxLng, minLat, zoom);
         if (se.x - nw.x <= W - pad * 2 && se.y - nw.y <= H - pad * 2) break;
       }
-      if (zoom < 4) return '';
+      if (zoom < 1) zoom = 1;
     }
 
     const center = project((minLng + maxLng) / 2, (minLat + maxLat) / 2, zoom);
@@ -172,11 +150,8 @@
   }
 
   global.TravelMapPreview = {
-    REAL_MAP_MAX_KM,
     normalizeEntry,
     categoryColor,
-    distanceKm,
-    farthestKm,
     miniMapSvg,
     tileMosaic,
     layers,

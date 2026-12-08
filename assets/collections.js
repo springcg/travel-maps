@@ -392,6 +392,10 @@
         writeUrl();
         renderAll({ fit: true });
       },
+      onUndo: (item, col) => {
+        LIB.removeFromCollections(item.id, [col.id]);
+        renderAll({ fit: true });
+      },
     });
   }
 

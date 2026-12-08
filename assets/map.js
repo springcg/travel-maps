@@ -433,6 +433,10 @@ function setupCollectTools() {
         onSaved: (saved, col) => {
           banner(`已加入「${col.name}」，可在我的收藏里继续编辑。`, true);
         },
+        onUndo: (item, col) => {
+          LIB.removeFromCollections(item.id, [col.id]);
+          banner('已撤销添加。', true);
+        },
       });
     });
   }
@@ -590,6 +594,7 @@ function setupGuideDialog() {
 }
 
 function renderGroups() {
+  window.__MAP_DOC__ = DATA;
   const root = $('#groups');
   root.innerHTML = '';
   DATA.groups.forEach((g, index) => {
@@ -700,7 +705,7 @@ function popupHtml(e) {
     ? `<a class="link" href="${esc(placeAmapUrl(e))}" target="_blank" rel="noopener">在高德打开 →</a>`
       + `<div class="muted" style="font-size:11px;margin-top:4px">打开后点详情页的收藏星标</div>`
     : '';
-  return `<div class="pop">
+  return `<div class="pop" data-eid="${esc(e.id)}">
     <div class="pop-top">
       ${pinHtml(e)}
       <div><h3>${esc(e.name)}</h3>${original}</div>
@@ -862,7 +867,7 @@ function detailHtml(e) {
     : '';
   const cols = LIB ? LIB.collectionsOf(e) : [];
   return `<button class="detail-back" type="button">← 返回列表</button>
-    <div class="detail-top">
+    <div class="detail-top" data-eid="${esc(e.id)}">
       ${pinHtml(e, no ? { number: no } : undefined)}
       <div class="detail-name"><h3>${esc(e.name)}</h3>${original}</div>
       <button class="detail-star${cols.length ? ' done' : ''}" type="button" aria-label="${cols.length ? '已收藏' : '收藏到收藏夹'}" title="收藏进全局收藏夹，可在收藏地图统一查看">${cols.length ? '★' : '☆'}</button>

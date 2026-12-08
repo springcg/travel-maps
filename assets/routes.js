@@ -972,6 +972,39 @@
     search.focus();
   }
 
+  function newPlaceForRoute() {
+    const route = currentRoute();
+    if (!route) return;
+    if (!window.TravelManualPlace) {
+      alert('手动添加模块未加载，请刷新页面重试。');
+      return;
+    }
+    if (!LIB.collections().length) LIB.defaultCollection();
+    const city = (route.entries || []).find((entry) => entry.city)?.city || '';
+    picker.close();
+    window.TravelManualPlace.open({
+      lib: LIB,
+      city,
+      mode: 'route',
+      submitLabel: '加入路线',
+      defaultCollectionId: null,
+      pickLocation: () => window.TravelManualPlace.pickOnMap(map, '在地图上点一下选择位置'),
+      onSaved: (saved) => {
+        const place = LIB.get().places[saved.id];
+        if (!place) return;
+        const first = route.entries.length === 0;
+        LIB.addRoutePlaces(route.id, [Object.assign({ placeId: saved.id }, place)]);
+        renderAll({ fit: first });
+        toast(`已加入路线：${place.name}`);
+      },
+      onUndo: (item, col) => {
+        LIB.removeRoutePlace(route.id, item.id);
+        LIB.removeFromCollections(item.id, [col.id]);
+        renderAll({ fit: false });
+      },
+    });
+  }
+
   function renderPickFilters() {
     const wrap = $('#pickFilters');
     const cols = LIB.collections();
@@ -1178,6 +1211,7 @@
       updatePickFooter();
     });
     $('#pickAll').addEventListener('click', toggleAllVisible);
+    $('#pickNew').addEventListener('click', newPlaceForRoute);
     $('#pickCancel').addEventListener('click', () => picker.close());
     $('#pickConfirm').addEventListener('click', confirmPick);
     picker.addEventListener('click', (ev) => { if (ev.target === picker) picker.close(); });

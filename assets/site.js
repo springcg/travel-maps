@@ -118,8 +118,7 @@
   }
 
   function pickFeatured(items) {
-    const compact = items.filter((item) => item.entries.length >= 4
-      && Preview.farthestKm(item.entries) <= Preview.REAL_MAP_MAX_KM);
+    const compact = items.filter((item) => item.entries.length >= 4);
     const pool = compact.length ? compact : items.filter((item) => item.entries.length);
     return pool.sort((a, b) => b.entries.length - a.entries.length)[0] || null;
   }
