@@ -382,6 +382,47 @@ async function exportMapHtml(btn) {
   }
 }
 
+/* 手机端把抽屉头部的操作收进地图右上角「…」菜单，桌面仍用原按钮。 */
+function setupMapMenu() {
+  const btn = document.getElementById('mapMenuBtn');
+  const menu = document.getElementById('mapMenu');
+  if (!btn || !menu) return;
+  const close = () => {
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+  };
+  const open = () => {
+    menu.innerHTML = '';
+    [...document.querySelectorAll('.side-top .side-actions > *')]
+      .filter((act) => !act.hidden)
+      .forEach((act) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'map-menu-item';
+        item.setAttribute('role', 'menuitem');
+        item.textContent = act.textContent.trim();
+        item.addEventListener('click', () => {
+          close();
+          act.click();
+        });
+        menu.appendChild(item);
+      });
+    if (!menu.children.length) return close();
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+  };
+  btn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (menu.hidden) open(); else close();
+  });
+  document.addEventListener('click', (ev) => {
+    if (!menu.hidden && !menu.contains(ev.target) && !btn.contains(ev.target)) close();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') close();
+  });
+}
+
 function setupCollectTools() {
   const selectBtn = document.getElementById('selectBtn');
   if (selectBtn) selectBtn.addEventListener('click', () => setSelectMode(!selectMode));
@@ -1198,6 +1239,7 @@ async function boot() {
   setupCollectTools();
   initMap();
   setupLocalTools();
+  setupMapMenu();
   applyFilters();
   sheet?.applyLayout();
   setupGeolocation();
