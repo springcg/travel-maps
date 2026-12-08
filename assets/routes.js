@@ -91,12 +91,6 @@
     return route.entries.filter((entry) => !ids.has(entry.placeId));
   }
 
-  /* 游玩页按站点顺序展示；还没串顺序的路线退回地点列表，避免整页空白。 */
-  function stationEntries(route) {
-    const ordered = orderedEntries(route);
-    return ordered.length ? ordered : (route.entries || []);
-  }
-
   function candidatePool(route, source) {
     if (source === 'all') {
       const inRoute = new Set(route.entries.map((entry) => entry.placeId));
@@ -313,9 +307,12 @@
 
   function updateMeta(route) {
     if (route) {
-      const count = state.edit ? route.entries.length : stationEntries(route).length;
+      const count = state.edit ? route.entries.length : orderedEntries(route).length;
+      const pending = state.edit ? 0 : route.entries.length - count;
       const missing = route.entries.filter((entry) => !hasCoord(entry)).length;
-      $('#sheetMini').textContent = state.edit ? `路线 · ${count} 个地点` : `路线 · ${count} 站`;
+      $('#sheetMini').textContent = state.edit
+        ? `路线 · ${count} 个地点`
+        : `路线 · ${count} 站${pending ? ` · ${pending} 个待排` : ''}`;
       const note = $('#routeNoCoord');
       if (missing) {
         note.hidden = false;
@@ -507,11 +504,12 @@
 
   function playRow(entry, index, route) {
     const missing = !hasCoord(entry);
+    const pending = !Number.isInteger(index);
     const nav = missing ? '' : `<a class="play-nav" href="${esc(amapNavUrl(entry))}" target="_blank" rel="noopener" aria-label="高德导航到${esc(entry.name)}">导航</a>`;
-    return `<div class="route-row play-row${missing ? ' no-coord' : ''}" data-pid="${esc(entry.placeId)}" data-index="${index}" role="button" tabindex="0">
-      <span class="route-no" style="background:${esc(route.color || '#1f6f6b')}">${index + 1}</span>
+    return `<div class="route-row play-row${missing ? ' no-coord' : ''}" data-pid="${esc(entry.placeId)}"${pending ? '' : ` data-index="${index}"`} role="button" tabindex="0">
+      <span class="route-no${pending ? ' ghost' : ''}"${pending ? ' aria-hidden="true"' : ` style="background:${esc(route.color || '#1f6f6b')}"`}>${pending ? '·' : index + 1}</span>
       <div class="route-main">
-        <span class="play-line"><b>第 ${index + 1} 站</b></span>
+        <span class="play-line"><b>${pending ? '还没排顺序' : `第 ${index + 1} 站`}</b></span>
         <strong>${esc(entry.name)}</strong>${entry.manual ? '<span class="manual-tag">手动添加</span>' : ''}
         <small>${routeSub(entry) || '暂无地址'}</small>
         ${missing ? '<small class="route-nocoord">未定位，不会显示在地图上</small>' : ''}
@@ -521,10 +519,11 @@
   }
 
   function renderPlay(route, wrap) {
-    const stations = stationEntries(route);
+    const stations = orderedEntries(route);
+    const pending = unorderedEntries(route);
     const start = routeStartDate(route);
     const missing = stations.filter((entry) => !hasCoord(entry)).length;
-    const meta = `${stations.length} 站${missing ? ` · ${missing} 个未定位` : ''}`;
+    const meta = `${stations.length} 站${pending.length ? ` · ${pending.length} 个待排` : ''}${missing ? ` · ${missing} 个未定位` : ''}`;
     wrap.innerHTML = `<section class="route-panel route-play">
       <div class="route-topline">
         <a class="route-back" href="maps.html?tab=routes">← 所有路线</a>
@@ -536,7 +535,12 @@
       <p class="play-meta"><span>${esc(meta)}</span><label class="play-date-label" for="playStartDate">出发日期</label><input id="playStartDate" class="play-date-input" type="date" value="${esc(start)}"></p>
       <div class="route-list play-list">${stations.length
         ? stations.map((entry, index) => playRow(entry, index, route)).join('')
-        : '<p class="route-rest-empty">这条路线还没有站点。点右上角「编辑」添加地点。</p>'}</div>
+        : '<p class="route-rest-empty">还没有排顺序，所以还没有路线。点右上角「编辑」，把地点排成路线。</p>'}</div>
+      ${pending.length ? `<div class="route-pool-head rest-head">
+        <strong>还没排顺序</strong>
+        <span>${pending.length} 个</span>
+      </div>
+      <div class="route-list play-list">${pending.map((entry) => playRow(entry, null, route)).join('')}</div>` : ''}
     </section>`;
 
     wrap.querySelector('#playStartDate')?.addEventListener('change', (ev) => {
@@ -1041,18 +1045,21 @@
     if (route) {
       const start = routeStartDate(route);
       if (!state.edit) {
-        stationEntries(route).forEach((entry, index) => {
+        const order = orderIds(route);
+        const position = new Map(order.map((id, index) => [id, index + 1]));
+        route.entries.forEach((entry) => {
           if (!hasCoord(entry)) return;
+          const pos = position.get(entry.placeId) || 0;
           addMarker(entry, guideNoFor(entry), {
-            routeNumber: index + 1,
+            routeNumber: pos || null,
             routeColor: route.color,
             popup: true,
             weatherDate: start,
-            status: `第 ${index + 1} 站`,
+            status: pos ? `第 ${pos} 站` : '已选进路线，还没排顺序',
           });
           points.push([entry.lat, entry.lng]);
         });
-        drawRouteLine(stationEntries(route), route.color);
+        drawRouteLine(orderedEntries(route), route.color);
       } else {
         const order = orderIds(route);
         const position = new Map(order.map((id, index) => [id, index + 1]));
@@ -1118,7 +1125,7 @@
     if (map) {
       map.on('zoomend', () => {
         const route = currentRoute();
-        if (route) drawRouteLine(state.edit ? orderedEntries(route) : stationEntries(route), route.color);
+        if (route) drawRouteLine(orderedEntries(route), route.color);
         else drawOverviewLines(LIB.routes());
       });
     }

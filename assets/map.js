@@ -794,9 +794,7 @@ function initMap() {
 function drawRouteLayer() {
   if (!map || !DATA || !DATA.route) return;
   const byId = new Map(allEntries.map((e) => [e.id, e]));
-  const order = Array.isArray(DATA.route.order) && DATA.route.order.length
-    ? DATA.route.order
-    : allEntries.map((e) => e.id);
+  const order = Array.isArray(DATA.route.order) ? DATA.route.order : [];
   const entries = order.map((id) => byId.get(id)).filter(Boolean);
   routeLayer = window.TravelRouteDraw
     ? window.TravelRouteDraw.redraw(map, routeLayer, entries, DATA.route.color)
