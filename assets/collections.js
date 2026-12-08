@@ -8,7 +8,8 @@
 
   const LIB = window.TravelLibrary;
   if (!LIB) {
-    $('#colStats').textContent = '收藏数据脚本未加载，请刷新页面重试。';
+    const meta = $('#colStats');
+    if (meta) { meta.hidden = false; meta.textContent = '收藏数据脚本未加载，请刷新页面重试。'; }
     return;
   }
   LIB.migrateLegacy();
@@ -282,9 +283,6 @@
     const cols = visibleCollections();
     const ids = visibleIds();
     const located = ids.map(resolvePlace).filter(hasCoord).length;
-    $('#colStats').innerHTML = `<span class="chip"><b>${cols.length}</b> 个收藏夹</span>`
-      + `<span class="chip"><b>${ids.length}</b> 个地点</span>`
-      + (ids.length ? `<span class="chip"><b>${located}</b> 个已定位</span>` : '');
     $('#sheetMini').textContent = `${cols.length} 个收藏夹 · ${ids.length} 个地点`;
     const noCoord = ids.length - located;
     const note = $('#colNoCoord');

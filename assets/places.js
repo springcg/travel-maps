@@ -8,7 +8,8 @@
 
   const LIB = window.TravelLibrary;
   if (!LIB) {
-    $('#allMeta').textContent = '收藏数据脚本未加载，请刷新页面重试。';
+    const meta = $('#allMeta');
+    if (meta) { meta.hidden = false; meta.textContent = '收藏数据脚本未加载，请刷新页面重试。'; }
     return;
   }
   LIB.migrateLegacy();
@@ -220,11 +221,6 @@
 
   function updateMeta() {
     const places = state.visible;
-    const located = places.filter(hasCoord).length;
-    const collected = places.filter((p) => LIB.collectionsOf(p).length > 0).length;
-    $('#allMeta').innerHTML = `<span class="chip"><b>${places.length}</b> 个地点</span>`
-      + `<span class="chip"><b>${located}</b> 个已定位</span>`
-      + (collected ? `<span class="chip"><b>${collected}</b> 个已收藏</span>` : '');
     const mini = document.getElementById('sheetMini');
     if (mini) mini.textContent = `${places.length} 个地点`;
   }
@@ -461,7 +457,8 @@
       await loadAll();
     } catch (err) {
       console.error(err);
-      $('#allMeta').textContent = '地点数据加载失败，请确认 data/index.json 可访问。';
+      const meta = $('#allMeta');
+      if (meta) { meta.hidden = false; meta.textContent = '地点数据加载失败，请确认 data/index.json 可访问。'; }
       return;
     }
     setupSourcePicker();

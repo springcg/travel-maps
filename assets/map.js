@@ -597,21 +597,6 @@ function renderHeader() {
     }
   }
 
-  const s = DATA.stats;
-  const groupWord = DATA.group_mode === 'category'
-    ? '个类别'
-    : DATA.group_mode === 'collection'
-      ? '个收藏夹'
-      : DATA.group_mode === 'source'
-        ? '个攻略'
-        : '片区域';
-  $('#stats').innerHTML =
-    `<span class="chip"><b>${s.located}</b> / ${s.total} 个地点</span>`
-    + `<span class="chip"><b>${s.groups}</b> ${groupWord}</span>`
-    + (s.pending ? `<span class="chip"><b>${s.pending}</b> 个未定位</span>` : '')
-    + `<span class="chip" id="collectedStat" title="收藏到收藏夹，可在收藏地图里统一查看"><b>0</b> / ${s.total} 已收藏</span>`;
-  updateCollectedStat();
-
   renderLegend();
 
   const topCity = document.getElementById('topCity');
