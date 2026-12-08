@@ -22,6 +22,21 @@
     return new AmapTiles(AMAP_URL, options);
   }
 
+  /* 缩得很小时，站点图标跟着缩小，再小就只留彩色圆点，避免密集处挤成一团。 */
+  function setupPinScale(map, el) {
+    const container = typeof el === 'string' ? document.getElementById(el) : el;
+    if (!container) return;
+    const update = () => {
+      const z = map.getZoom();
+      const scale = Math.min(1, Math.max(0.45, 0.5 + (z - 4) * 0.1));
+      container.style.setProperty('--pin-scale', String(scale));
+      container.classList.toggle('pin-dots', z <= 5);
+    };
+    map.on('zoom', update);
+    map.on('zoomend', update);
+    update();
+  }
+
   function create(el, opts) {
     const o = opts || {};
     if (typeof L === 'undefined') return null;
@@ -51,6 +66,7 @@
     if (o.scale) L.control.scale({ imperial: false }).addTo(map);
 
     map.setView(o.center || [35, 105], o.zoom || 4);
+    setupPinScale(map, el);
 
     if (global.TravelMapGestures) global.TravelMapGestures.attach(map);
     const geo = (o.geolocate !== false && global.TravelGeo)
