@@ -296,6 +296,14 @@
   // map.js 生成弹窗/详情 HTML 时同步取天气，避免打开后再插入造成跳动。
   window.TravelWeather = {
     block: weatherBlock,
+    // 天气块是弹窗打开后才插入的，高度变化后让 Leaflet 重新平移地图，避免弹窗顶部被裁掉。
+    watchPopup(popup) {
+      const host = popup && popup.getElement && popup.getElement();
+      if (!host || typeof popup._adjustPan !== 'function') return () => {};
+      const observer = new MutationObserver(() => popup._adjustPan());
+      observer.observe(host, { childList: true, subtree: true });
+      return () => observer.disconnect();
+    },
     register(opts) { provider = opts || null; schedule(); },
     refresh() {
       document.querySelectorAll('.spot-wx, .pop-wx').forEach((node) => node.remove());

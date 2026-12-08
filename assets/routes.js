@@ -290,11 +290,20 @@
   function bindPlacePopup(marker, place, options) {
     const opts = options || {};
     const actions = opts.actions || (opts.action ? [opts.action] : []);
-    marker.bindPopup(placePopup(place, opts), { maxWidth: 310 });
-    if (!actions.length) return;
+    // 手机上地图顶部的悬浮导航会盖住弹窗，顶部多留一条避让空间。
+    const topPad = isMobileLayout() ? 56 : 12;
+    marker.bindPopup(placePopup(place, opts), {
+      maxWidth: 310,
+      autoPanPaddingTopLeft: [12, topPad],
+    });
     marker.on('popupopen', (ev) => {
       const host = ev.popup.getElement();
       if (!host) return;
+      if (window.TravelWeather) {
+        const stopWatch = window.TravelWeather.watchPopup(ev.popup);
+        marker.on('popupclose', stopWatch, { once: true });
+      }
+      if (!actions.length) return;
       host.querySelectorAll('[data-pop-action]').forEach((btn) => {
         const action = actions[Number(btn.dataset.popAction)];
         if (!action) return;

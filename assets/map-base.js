@@ -22,18 +22,21 @@
     return new AmapTiles(AMAP_URL, options);
   }
 
-  /* 缩得很小时，站点图标跟着缩小，再小就只留彩色圆点，避免密集处挤成一团。 */
+  /* 缩得很小时，站点图标跟着缩小，再小就只留彩色圆点，避免密集处挤成一团。
+     手机上屏幕小、路线页初始缩放通常在 11–12 级，阈值要更早。 */
   function setupPinScale(map, el) {
     const container = typeof el === 'string' ? document.getElementById(el) : el;
     if (!container) return;
+    const narrow = window.matchMedia('(max-width: 840px)');
     const update = () => {
       const z = map.getZoom();
       const scale = Math.min(1, Math.max(0.45, 0.5 + (z - 4) * 0.1));
       container.style.setProperty('--pin-scale', String(scale));
-      container.classList.toggle('pin-dots', z <= 5);
+      container.classList.toggle('pin-dots', z <= (narrow.matches ? 12 : 5));
     };
     map.on('zoom', update);
     map.on('zoomend', update);
+    narrow.addEventListener('change', update);
     update();
   }
 

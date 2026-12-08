@@ -248,7 +248,11 @@
       });
       const marker = L.marker([place.lat, place.lng], { icon, title: place.name }).addTo(map);
       marker.bindPopup(popupHtml(place), { maxWidth: 310 });
-      marker.on('popupopen', () => {
+      marker.on('popupopen', (ev) => {
+        if (window.TravelWeather) {
+          const stopWatch = window.TravelWeather.watchPopup(ev.popup);
+          marker.on('popupclose', stopWatch, { once: true });
+        }
         const el = marker.getPopup()?.getElement();
         el?.querySelector('[data-act="members"]')?.addEventListener('click', () => openDialog(place));
       });
