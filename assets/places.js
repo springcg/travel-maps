@@ -453,6 +453,11 @@
 
   async function boot() {
     setupMap();
+    window.TravelCore.bindOverflowMenu({
+      button: '#mapMenuBtn',
+      menu: '#mapMenu',
+      source: '.side-head .tool-row > *',
+    });
     try {
       await loadAll();
     } catch (err) {

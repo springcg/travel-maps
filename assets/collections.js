@@ -543,6 +543,11 @@
   async function boot() {
     setupMap();
     sheet?.applyLayout();
+    window.TravelCore.bindOverflowMenu({
+      button: '#mapMenuBtn',
+      menu: '#mapMenu',
+      source: '.side-head .tool-row > *',
+    });
     if (window.TravelWeather) {
       window.TravelWeather.register({ resolve: (id) => resolvePlace(id) });
     }

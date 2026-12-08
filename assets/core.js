@@ -193,6 +193,58 @@
 
   function isMobileLayout() { return MOBILE_Q.matches; }
 
+  /* 手机端把抽屉里的次要操作收进地图右上角「…」菜单；桌面端仍显示原按钮。 */
+  function bindOverflowMenu(options) {
+    const opts = options || {};
+    const btn = typeof opts.button === 'string' ? $(opts.button) : opts.button;
+    const menu = typeof opts.menu === 'string' ? $(opts.menu) : opts.menu;
+    if (!btn || !menu) return;
+
+    const close = () => {
+      menu.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+    };
+    const open = () => {
+      menu.innerHTML = '';
+      const acts = (typeof opts.source === 'string' ? $$(opts.source) : opts.source || [])
+        .filter((act) => !act.hidden);
+      acts.forEach((act) => {
+        const href = act.tagName === 'A' ? act.getAttribute('href') : '';
+        const item = document.createElement(href ? 'a' : 'button');
+        item.className = 'map-menu-item';
+        item.setAttribute('role', 'menuitem');
+        item.textContent = act.textContent.trim();
+        if (href) {
+          item.href = href;
+          if (act.target) item.target = act.target;
+          if (act.rel) item.rel = act.rel;
+          item.addEventListener('click', close);
+        } else {
+          item.type = 'button';
+          item.addEventListener('click', () => {
+            close();
+            act.click();
+          });
+        }
+        menu.appendChild(item);
+      });
+      if (!menu.children.length) return close();
+      menu.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+    };
+
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (menu.hidden) open(); else close();
+    });
+    document.addEventListener('click', (ev) => {
+      if (!menu.hidden && !menu.contains(ev.target) && !btn.contains(ev.target)) close();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') close();
+    });
+  }
+
   function filterChip(options) {
     const opts = options || {};
     const attrs = Object.entries(opts.attrs || {})
@@ -208,6 +260,7 @@
 
   global.TravelCore = {
     esc, $, $$, num, hasCoord, spatialOrder, isMobileLayout, isMobileDevice, filterChip,
+    bindOverflowMenu,
     normPlaceName, distanceMeters, samePlace, mergePlaceData, dedupePlaces,
   };
 })(window);

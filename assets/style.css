@@ -269,6 +269,9 @@ h1{font-size:24px;line-height:1.3;margin:0 0 10px;font-weight:750;letter-spacing
 
   .side-head{padding:2px 14px 6px;border-bottom:1px solid var(--line)}
   .map-page .side-top{display:none}
+  .collections-page .side-head .tool-row,
+  .allplaces .side-head .tool-row,
+  .routes-page .side-head .side-top{display:none}
   .side-top{margin-bottom:4px}
   .side-action{padding:4px 8px;font-size:11px}
   .backlink{display:none}
