@@ -250,9 +250,10 @@ h1{font-size:24px;line-height:1.3;margin:0 0 10px;font-weight:750;letter-spacing
   .map-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:150px;padding:4px;
     display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;
     box-shadow:0 12px 32px rgba(23,32,38,.20)}
-  .map-menu-item{display:block;width:100%;padding:9px 12px;border:0;border-radius:8px;background:none;
+  .map-menu-item{display:flex;align-items:center;gap:7px;width:100%;padding:9px 12px;border:0;border-radius:8px;background:none;
     text-align:left;font:600 12.5px -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     color:var(--teal);cursor:pointer;white-space:nowrap}
+  .map-menu-item .menu-ic{width:14px;height:14px;flex:none;opacity:.9}
   .map-menu-item:hover{background:#f1f7f5}
 
   .sidebar{position:absolute;left:0;right:0;bottom:0;z-index:1000;width:100%;

@@ -194,6 +194,14 @@
   function isMobileLayout() { return MOBILE_Q.matches; }
 
   /* 手机端把抽屉里的次要操作收进地图右上角「…」菜单；桌面端仍显示原按钮。 */
+  const MENU_ICONS = {
+    share: '<svg class="menu-ic" viewBox="0 0 16 16" aria-hidden="true">'
+      + '<path d="M8 1.8 10.8 4.6M8 1.8 5.2 4.6M8 1.8v7.4" fill="none" stroke="currentColor"'
+      + ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M4.2 7.2H2.6v6.6h10.8V7.2h-1.6" fill="none" stroke="currentColor"'
+      + ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+
   function bindOverflowMenu(options) {
     const opts = options || {};
     const btn = typeof opts.button === 'string' ? $(opts.button) : opts.button;
@@ -213,7 +221,8 @@
         const item = document.createElement(href ? 'a' : 'button');
         item.className = 'map-menu-item';
         item.setAttribute('role', 'menuitem');
-        item.textContent = act.textContent.trim();
+        item.innerHTML = MENU_ICONS[act.dataset.menuIcon] || '';
+        item.appendChild(document.createTextNode(act.textContent.trim()));
         if (href) {
           item.href = href;
           if (act.target) item.target = act.target;
