@@ -950,6 +950,15 @@
     overviewLines = [];
   }
 
+  /* 总览图缩到很小时，站点图标跟着缩小，避免挤成一团；点击区域仍是原来的大小。 */
+  function applyOverviewScale() {
+    const el = document.getElementById('map');
+    if (!el) return;
+    const z = map ? map.getZoom() : 0;
+    const scale = Math.min(1, Math.max(0.45, 0.5 + (z - 4) * 0.1));
+    el.style.setProperty('--pin-scale', String(scale));
+  }
+
   function drawOverviewLines(routes) {
     if (!map) return;
     overviewLines.forEach((layer) => map.removeLayer(layer));
@@ -1036,6 +1045,9 @@
       routeLayer = null;
     }
     clearOverviewLayers();
+    const mapEl = document.getElementById('map');
+    if (mapEl) mapEl.classList.toggle('overview-mode', !route);
+    applyOverviewScale();
     const points = [];
     let candidatePoints = [];
     if (route) {
@@ -1120,6 +1132,7 @@
         const route = currentRoute();
         if (route) drawRouteLine(state.edit ? orderedEntries(route) : stationEntries(route), route.color);
         else drawOverviewLines(LIB.routes());
+        applyOverviewScale();
       });
     }
   }
