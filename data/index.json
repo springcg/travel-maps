@@ -2,8 +2,24 @@
   "site_title": "攻略地图库",
   "repo_url": "https://github.com/springcg/travel-maps",
   "site_url": "https://springcg.github.io/travel-maps/",
-  "updated": "2026-12-06",
+  "updated": "2026-12-09",
   "maps": [
+    {
+      "id": "guilin-snacks-route-2026-12-09",
+      "city": "桂林",
+      "title": "桂林小吃一日线（测试）",
+      "date": "2026-12-09",
+      "count": 13,
+      "located": 13,
+      "groups": 3,
+      "group_mode": "area",
+      "pending": 0,
+      "categories": [
+        "美食"
+      ],
+      "file": "maps/guilin-snacks-route-2026-12-09.json",
+      "private": false
+    },
     {
       "id": "xinan-hike-2026-12-06",
       "city": "西南",
