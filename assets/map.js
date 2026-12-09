@@ -700,6 +700,17 @@ function weatherHTML(e) {
   return window.TravelWeather.block(e.adname) || '';
 }
 
+function metaHTML(e) {
+  const rating = Number(e.rating);
+  const cost = Number(e.cost);
+  const meta = [
+    rating > 0 ? `★ ${esc(String(e.rating))}` : '',
+    cost > 0 ? `人均 ¥${esc(String(e.cost).replace(/\.00$/, ''))}` : '',
+    e.open_time ? esc(e.open_time) : '',
+  ].filter(Boolean).join(' · ');
+  return meta ? `<div class="pop-meta">${meta}</div>` : '';
+}
+
 function popupHtml(e) {
   const original = e.original_name && e.original_name !== e.name
     ? `<div class="muted">攻略里叫「${esc(e.original_name)}」</div>` : '';
@@ -718,6 +729,7 @@ function popupHtml(e) {
     </div>
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
+    ${metaHTML(e)}
     ${weatherHTML(e)}
     ${note}
     <div class="pop-cols"></div>
@@ -863,10 +875,21 @@ function initMap() {
   geo = created.geo;
 
   const routeMode = !!(DATA && DATA.route && Array.isArray(DATA.route.order) && DATA.route.order.length);
-  allEntries.forEach((e) => addEntryMarker(e, routeMode));
+  allEntries.forEach((e) => addEntryMarker(e, routeMode && entryNumbers.has(e.id)));
 
-  if (allEntries.length) {
-    const bounds = L.latLngBounds(allEntries.map((e) => [e.lat, e.lng]));
+  const boundsPoints = allEntries.map((e) => [e.lat, e.lng]);
+  if (DATA.route) {
+    [...(DATA.route.legs || []), ...(DATA.route.alternatives || [])].forEach((leg) => {
+      (leg.polyline || []).forEach((point) => {
+        if (Array.isArray(point) && point.length >= 2
+          && Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1]))) {
+          boundsPoints.push([Number(point[0]), Number(point[1])]);
+        }
+      });
+    });
+  }
+  if (boundsPoints.length) {
+    const bounds = L.latLngBounds(boundsPoints);
     const fitOptions = isMobileLayout()
       ? { paddingBottomRight: [0, sheet ? sheet.heights().half : 0] }
       : {};
@@ -884,7 +907,7 @@ function drawRouteLayer() {
   const order = Array.isArray(DATA.route.order) ? DATA.route.order : [];
   const entries = order.map((id) => byId.get(id)).filter(Boolean);
   routeLayer = window.TravelRouteDraw
-    ? window.TravelRouteDraw.redraw(map, routeLayer, entries, DATA.route.color)
+    ? window.TravelRouteDraw.redraw(map, routeLayer, entries, DATA.route.color, DATA.route)
     : null;
 }
 
@@ -961,6 +984,7 @@ function detailHtml(e) {
     </div>
     <div class="tag">${esc(e.category)}${e.subtype && e.subtype !== e.category ? ' · ' + esc(e.subtype) : ''}${e.manual ? ' <span class="manual-tag">手动添加</span>' : ''}</div>
     <div class="addr">${esc(e.address || e.adname || '')}</div>
+    ${metaHTML(e)}
     ${weatherHTML(e)}
     ${note}
     <div class="detail-cols"${cols.length ? '' : ' hidden'}>${cols.length ? `<div class="pop-col-chips">${chipsFor(e)}</div>` : ''}</div>
@@ -1194,6 +1218,81 @@ function dedupeDocEntries() {
   DATA.stats.groups = DATA.groups.length;
 }
 
+function renderRoutePanel() {
+  const host = document.getElementById('routePanel');
+  if (!host) return;
+  const route = DATA && DATA.route;
+  if (!route || !Array.isArray(route.legs) || !route.legs.length) {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+  const byId = new Map(allEntries.map((e) => [e.id, e]));
+  const start = route.start || {};
+  const end = route.end || {};
+  const totalM = Number((route.summary || {}).distance
+    || route.legs.reduce((sum, leg) => sum + Number(leg.distance || 0), 0));
+  const totalMin = Number((route.summary || {}).duration
+    || route.legs.reduce((sum, leg) => sum + Number(leg.duration || 0), 0));
+  const fmtM = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m)}m`);
+  const fmtMin = (m) => {
+    const h = Math.floor(m / 60);
+    const rest = Math.round(m % 60);
+    return h ? `${h}小时${rest ? rest + '分' : ''}` : `${rest}分钟`;
+  };
+  const rows = [];
+  const MODE_LABELS = { walk: '步行', ebike: '共享电车', bike: '单车', taxi: '打车' };
+  const colorFor = (leg) => (
+    window.TravelRouteDraw && TravelRouteDraw.modeColor
+      ? TravelRouteDraw.modeColor(leg, route.color)
+      : (route.color || '#1f6f6b')
+  );
+  const addStop = (name, sub, eid, kind, color) => {
+    rows.push(`<li class="day-route-stop${kind ? ' ' + kind : ''}"${eid ? ` data-eid="${esc(eid)}"` : ''}`
+      + `${color ? ` style="--mode-color:${color}"` : ''}>`
+      + `<span class="day-route-dot"></span><div><strong>${esc(name)}</strong>`
+      + `${sub ? `<small>${esc(sub)}</small>` : ''}</div></li>`);
+  };
+  addStop(start.name || '起点', '起点', '', 'start');
+  route.legs.forEach((leg) => {
+    const color = colorFor(leg);
+    rows.push(`<li class="day-route-leg${leg.dashed ? ' alt' : ''}" style="--mode-color:${color}"><span class="day-route-legbar"></span>`
+      + `<div><b>${esc(leg.label || '')}</b></div></li>`);
+    const entry = byId.get(leg.to);
+    const no = entryNumbers.get(leg.to);
+    addStop(leg.to_name || (entry && entry.name) || '', no ? `第 ${no} 站` : '', leg.to, '', color);
+  });
+  const last = route.legs[route.legs.length - 1] || {};
+  if (end.name && end.name !== last.to_name) addStop(end.name, '终点', '', 'end');
+  const modes = [...new Set(route.legs.map((leg) => leg.mode).filter((mode) => MODE_LABELS[mode]))];
+  const legend = [
+    ...modes.map((mode) => `<span class="route-mode-chip" style="--mode-color:${colorFor({ mode })}">`
+      + `${esc(MODE_LABELS[mode])}</span>`),
+    (route.alternatives || []).length
+      ? `<span class="route-mode-chip alt" style="--mode-color:#b8721f">备选（虚线）</span>` : '',
+  ].filter(Boolean).join('');
+  const alts = (route.alternatives || []).map((leg) => (
+    `<div class="day-route-alt" style="--mode-color:${colorFor(leg)}"><i class="day-route-altbar"></i>`
+    + `<b>${esc(leg.to_name || '')}</b>`
+    + `<span>${esc(leg.label || '')}</span>`
+    + `${leg.reason ? `<small>${esc(leg.reason)}</small>` : ''}</div>`
+  )).join('');
+  const notes = (route.notes || []).map((note) => `<li>${esc(note)}</li>`).join('');
+  host.innerHTML = `<details class="day-route-details"${isMobileLayout() ? '' : ' open'}>
+    <summary><span><b>今日路线</b><small>${esc(route.title || '')}</small></span>`
+    + `<em>${fmtM(totalM)} · 约 ${fmtMin(totalMin)}</em></summary>
+    ${legend ? `<div class="day-route-legend">${legend}</div>` : ''}
+    <ol class="day-route-list">${rows.join('')}</ol>
+    ${alts ? `<div class="day-route-alts"><h3>备选</h3>${alts}</div>` : ''}
+    ${notes ? `<ul class="day-route-notes">${notes}</ul>` : ''}
+  </details>`;
+  host.hidden = false;
+  host.onclick = (ev) => {
+    const row = ev.target.closest('[data-eid]');
+    if (row && row.dataset.eid) focusSpot(row.dataset.eid);
+  };
+}
+
 async function boot() {
   if (EMBEDDED_DATA) {
     DATA = EMBEDDED_DATA;
@@ -1250,7 +1349,9 @@ async function boot() {
     allEntries.length = 0;
     allEntries.push(...ordered, ...rest);
     ordered.forEach((e, index) => entryNumbers.set(e.id, index + 1));
-    rest.forEach((e, index) => entryNumbers.set(e.id, ordered.length + index + 1));
+    if (!(DATA.route && Array.isArray(DATA.route.legs) && DATA.route.legs.length)) {
+      rest.forEach((e, index) => entryNumbers.set(e.id, ordered.length + index + 1));
+    }
   } else {
     const ordered = spatialOrder(allEntries);
     allEntries.length = 0;
@@ -1277,6 +1378,7 @@ async function boot() {
   renderHeader();
   setupGuideDialog();
   renderGroups();
+  renderRoutePanel();
   setupSearch();
   setupCollectTools();
   initMap();
