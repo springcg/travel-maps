@@ -7,10 +7,10 @@
     {
       "id": "guilin-snacks-route-2026-12-09",
       "city": "桂林",
-      "title": "桂林小吃一日线（测试）",
+      "title": "桂林小吃半日线（14:30 出发）",
       "date": "2026-12-09",
-      "count": 13,
-      "located": 13,
+      "count": 9,
+      "located": 9,
       "groups": 3,
       "group_mode": "area",
       "pending": 0,
