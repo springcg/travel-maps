@@ -26,14 +26,14 @@
   "group_mode": "area",
   "tag_labels": {},
   "stats": {
-    "total": 9,
-    "located": 9,
+    "total": 13,
+    "located": 13,
     "groups": 3,
     "pending": 0,
     "categories": {
       "施家园": 5,
-      "铁西": 3,
-      "市区": 1
+      "铁西": 5,
+      "市区": 3
     }
   },
   "groups": [
@@ -192,6 +192,30 @@
           "id": "s6"
         },
         {
+          "display_name": "何记馄饨饺子店",
+          "original_name": "何记馄饨饺子店",
+          "category": "美食",
+          "address": "铁西一里14栋2单元1层4号",
+          "adname": "象山区",
+          "lng": 110.27992,
+          "lat": 25.262542,
+          "rating": "4.5",
+          "cost": "19.00",
+          "open_time": "07:00-15:00",
+          "link": "https://www.amap.com/place/B0FFFWH4BF",
+          "note": "卷粉+冰豆浆油条视频价 11 元；皮薄馅足，酱汁可让少辣。视频里还提到皮蛋云吞，去时问一下。",
+          "name": "何记馄饨饺子店",
+          "poi_id": "B0FFFWH4BF",
+          "cat": "food",
+          "subtype": "特色/地方风味餐厅",
+          "typecode": "050118",
+          "type_category": "美食",
+          "cat_source": "agree",
+          "icon": "maki:restaurant",
+          "num": 7,
+          "id": "s7"
+        },
+        {
           "display_name": "姐妹正宗砂锅饭",
           "original_name": "姐妹正宗砂锅饭",
           "category": "美食",
@@ -238,6 +262,30 @@
           "icon": "maki:confectionery",
           "num": 9,
           "id": "s9"
+        },
+        {
+          "display_name": "酸姐姐(铁西店)",
+          "original_name": "酸姐姐",
+          "category": "美食",
+          "address": "铁西一里12号14栋门面",
+          "adname": "象山区",
+          "lng": 110.278811,
+          "lat": 25.263349,
+          "rating": "4.5",
+          "cost": "16.00",
+          "open_time": "10:00-22:30",
+          "link": "https://www.amap.com/place/B0KUN5MBOS",
+          "note": "自选酸嘢水果，视频价 18 元/盒；默认酸辣，点单说少放辣椒，微辣可试。",
+          "name": "酸姐姐(铁西店)",
+          "poi_id": "B0KUN5MBOS",
+          "cat": "food",
+          "subtype": "餐饮相关",
+          "typecode": "050000",
+          "type_category": "美食",
+          "cat_source": "agree",
+          "icon": "maki:restaurant",
+          "num": 10,
+          "id": "s10"
         }
       ]
     },
@@ -268,6 +316,54 @@
           "icon": "maki:restaurant",
           "num": 11,
           "id": "s11"
+        },
+        {
+          "display_name": "小红帽糯米饭(尚水美食街店)",
+          "original_name": "小红帽糯米饭",
+          "category": "美食",
+          "address": "依仁路麦当劳对面",
+          "adname": "秀峰区",
+          "lng": 110.299842,
+          "lat": 25.275368,
+          "rating": "4.5",
+          "cost": "7.00",
+          "open_time": "11:00-20:00",
+          "link": "https://www.amap.com/place/B0FFHQWM5H",
+          "note": "市区攻略常提的糯米饭，小份不辣；不想跑施家园可以在这里吃。",
+          "name": "小红帽糯米饭(尚水美食街店)",
+          "poi_id": "B0FFHQWM5H",
+          "cat": "food",
+          "subtype": "中餐厅",
+          "typecode": "050100",
+          "type_category": "美食",
+          "cat_source": "agree",
+          "icon": "maki:restaurant",
+          "num": 12,
+          "id": "s12"
+        },
+        {
+          "display_name": "平乐阿妹油茶家味小馆",
+          "original_name": "平乐阿妹油茶家味小馆",
+          "category": "美食",
+          "address": "静安花园西北门西北50米",
+          "adname": "叠彩区",
+          "lng": 110.296865,
+          "lat": 25.302258,
+          "rating": "4.1",
+          "cost": "45.00",
+          "open_time": "09:00-21:30",
+          "link": "https://www.amap.com/place/B0FFKTQDF5",
+          "note": "油茶小碗，配米花/糍粑，不辣可让少姜；北极广场附近，适合一个人。",
+          "name": "平乐阿妹油茶家味小馆",
+          "poi_id": "B0FFKTQDF5",
+          "cat": "food",
+          "subtype": "中餐厅",
+          "typecode": "050100",
+          "type_category": "美食",
+          "cat_source": "agree",
+          "icon": "maki:restaurant",
+          "num": 13,
+          "id": "s13"
         }
       ]
     }
