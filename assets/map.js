@@ -32,6 +32,7 @@ let geo = null;
 const markers = {};
 const allEntries = [];
 const entryNumbers = new Map();
+const routeAltIds = new Set();
 let routeLayer = null;
 
 const sidebarEl = document.getElementById('sidebar');
@@ -591,6 +592,14 @@ function setupGuideDialog() {
   });
 }
 
+function entryRole(e) {
+  const route = DATA && DATA.route;
+  if (!route || !Array.isArray(route.order) || !route.order.length) return '';
+  if (entryNumbers.has(e.id)) return 'route-main';
+  if (routeAltIds.has(e.id)) return 'route-alt';
+  return 'route-unselected';
+}
+
 function renderGroups() {
   window.__MAP_DOC__ = DATA;
   const root = $('#groups');
@@ -637,7 +646,8 @@ function renderGroups() {
     });
     g.entries.forEach((e) => {
       const row = document.createElement('div');
-      row.className = 'spot-row';
+      const role = entryRole(e);
+      row.className = 'spot-row' + (role ? ' ' + role : '');
       row.dataset.eid = e.id;
 
       const sel = document.createElement('span');
@@ -785,6 +795,8 @@ function addEntryMarker(e, routeMode) {
     if (btn) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   markers[e.id] = marker;
+  const role = entryRole(e);
+  if (role && marker.getElement()) marker.getElement().classList.add(role);
 }
 
 function additionEntry(extra) {
@@ -1265,11 +1277,18 @@ function renderRoutePanel() {
   const last = route.legs[route.legs.length - 1] || {};
   if (end.name && end.name !== last.to_name) addStop(end.name, '终点', '', 'end');
   const modes = [...new Set(route.legs.map((leg) => leg.mode).filter((mode) => MODE_LABELS[mode]))];
+  const selectedIds = new Set([
+    ...(route.order || []),
+    ...(route.alternatives || []).map((leg) => leg.to),
+  ]);
+  const hasUnselected = allEntries.some((e) => !selectedIds.has(e.id));
   const legend = [
     ...modes.map((mode) => `<span class="route-mode-chip" style="--mode-color:${colorFor({ mode })}">`
       + `${esc(MODE_LABELS[mode])}</span>`),
     (route.alternatives || []).length
       ? `<span class="route-mode-chip alt" style="--mode-color:#b8721f">备选（虚线）</span>` : '',
+    hasUnselected
+      ? `<span class="route-mode-chip unselected" style="--mode-color:#b9c0c3">未选（浅色）</span>` : '',
   ].filter(Boolean).join('');
   const alts = (route.alternatives || []).map((leg) => (
     `<div class="day-route-alt" style="--mode-color:${colorFor(leg)}"><i class="day-route-altbar"></i>`
@@ -1358,6 +1377,10 @@ async function boot() {
     allEntries.push(...ordered);
     ordered.forEach((e, index) => entryNumbers.set(e.id, index + 1));
   }
+  routeAltIds.clear();
+  ((DATA.route && DATA.route.alternatives) || []).forEach((alt) => {
+    if (alt && alt.to) routeAltIds.add(alt.to);
+  });
   DATA.groups.forEach((group) => {
     (group.entries || []).sort((a, b) => (
       (entryNumbers.get(a.id) ?? Infinity) - (entryNumbers.get(b.id) ?? Infinity)
