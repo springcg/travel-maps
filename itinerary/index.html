@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>六省大环线 · 2026.12.11 — 2027.1.13</title>
+<meta name="theme-color" content="#f6f1e7">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#/">
+      <span class="brand-mark">环</span>
+      <span class="full">六省大环线</span>
+    </a>
+    <nav class="topnav">
+      <a href="#/" data-nav="home">地图</a>
+      <a href="#/todo" data-nav="todo">待办</a>
+      <a href="#/days" data-nav="days">日程</a>
+    </nav>
+    <select class="day-jump" id="dayJump" aria-label="跳到某一天"></select>
+  </div>
+</header>
+
+<main id="view"></main>
+
+<button class="today-btn" id="todayBtn" type="button" hidden></button>
+
+<footer class="foot wrap">
+  <span>六省大环线 · 2026.12.11 — 2027.1.13</span>
+  <span>车次与票价按 2026-12-10 查询，出发前再核一次</span>
+</footer>
+
+<script src="vendor/leaflet.js"></script>
+<script src="data.js?v=13"></script>
+<script src="places.js?v=2"></script>
+<script src="weather.js?v=3"></script>
+<script src="routes.js?v=4"></script>
+<script src="app.js?v=18"></script>
+</body>
+</html>
